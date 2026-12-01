@@ -1,0 +1,11 @@
+node_modules/
+.agents/
+artifacts/
+cache/
+coverage/
+coverage.json
+*.log
+*.pdf
+.env
+.env.*
+!.env.example
