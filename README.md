@@ -18,12 +18,15 @@ Registracijos nereikia: savininką ir nuomininką nustato atitinkamos transakcij
 
 ![Nuomos su ginču sekų diagrama](docs/main-scenario.svg)
 
-1. Savininkas paskelbia įrangos aprašą, nuomos mokestį, užstatą ir trukmę (`addItem`). Sukuriamas `itemId`.
-2. Nuomininkas rezervuoja laisvą įrangą (`reserve(itemId)`), sumokėdamas tiksliai mokestį ir užstatą. Sukuriamas `rentalId`, būsena tampa `Reserved`. Savininkas patvirtina rezervaciją (`acceptReservation` → `Accepted`).
-3. Savininkas perduoda įrangą, nuomininkas patvirtina gavimą (`confirmCollection` → `Active`). Nuomos mokestis priskiriamas savininkui atsiimti, užstatas lieka sutartyje.
-4. Nuomininkas fiziškai grąžina įrangą ir praneša apie tai (`reportEquipmentReturned` → `ReturnRequested`). Savininkas pasiūlo išskaitą (`proposeDeduction` → `DeductionProposed`), nuomininkas ją užginčija (`disputeDeduction` → `Disputed`).
-5. Arbitras įvertina už grandinės ribų pateiktus įrodymus ir paskirsto užstatą (`resolveDispute` → `Completed`). Įranga atlaisvinama kitai rezervacijai.
-6. Savininkas ir nuomininkas atskirai atsiima savo lėšas (`withdraw`). Savininkas nuomos mokestį gali atsiimti jau po gavimo patvirtinimo; atsiėmimas nekeičia nuomos būsenos.
+1. Savininkas paskelbia įrangą, nuomos mokestį, užstatą ir nuomos trukmę.
+2. Nuomininkas rezervuoja įrangą ir sumoka nuomos mokestį bei užstatą į sutartį.
+3. Savininkas patvirtina rezervaciją ir perduoda įrangą nuomininkui.
+4. Nuomininkas patvirtina įrangos gavimą; savininkui tampa prieinamas nuomos mokestis.
+5. Nuomininkas grąžina įrangą ir praneša apie grąžinimą sutartyje.
+6. Savininkas patikrina įrangą ir pasiūlo iš užstato išskaičiuojamą sumą. Nuomininkas pasiūlymą užginčija.
+7. Arbitras išsprendžia ginčą ir paskirsto užstatą savininkui bei nuomininkui; nuoma užbaigiama.
+8. Savininkas ir nuomininkas atsiima jiems priskirtas lėšas.
+9. Kol nuomininkas nepatvirtino įrangos gavimo, savininkas arba nuomininkas gali atšaukti rezervaciją; nuomininkui tampa prieinamas visas sumokėtas mokėjimas.
 
 ## Alternatyvūs scenarijai
 
