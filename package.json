@@ -8,7 +8,7 @@
     "typecheck": "tsc --noEmit",
     "test": "hardhat test nodejs",
     "node": "hardhat node --network default --hostname 127.0.0.1",
-    "accounts": "hardhat run scripts/accounts.ts"
+    "deploy": "hardhat run scripts/deploy.ts"
   },
   "engines": {
     "node": ">=24.0.0 <25"

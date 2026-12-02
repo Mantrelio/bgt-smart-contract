@@ -3,8 +3,8 @@ pragma solidity 0.8.28;
 
 contract EquipmentRental {
     enum RentalState { Reserved, Accepted, Active, ReturnRequested, DeductionProposed, Disputed, Completed, Cancelled }
-    enum DisputeReason { None, ProposedDeduction, OverdueReturn }
-    enum SettlementReason { ApprovedReturn, UnreviewedReturn, AcceptedDeduction, ArbitratedDispute }
+    enum DisputeReason { None, ProposedDeduction }
+    enum SettlementReason { ApprovedReturn, UnreviewedReturn, AcceptedDeduction, ArbitratedDispute, OverdueReturn, UnansweredDeduction }
 
     struct Item {
         address owner;
@@ -23,7 +23,7 @@ contract EquipmentRental {
         uint256 collectionDeadline;
         uint256 returnDeadline;
         uint256 inspectionDeadline;
-        uint256 responseDeadline;
+        uint256 deductionResponseDeadline;
         uint256 proposedDeduction;
         DisputeReason disputeReason;
         uint256 escrow;
@@ -51,7 +51,7 @@ contract EquipmentRental {
     event ReturnRequested(uint256 indexed itemId, uint256 indexed rentalId, uint256 inspectionDeadline);
     event RentalCompleted(uint256 indexed itemId, uint256 indexed rentalId, uint256 ownerAmount, uint256 renterAmount, SettlementReason reason);
     event ReservationExpired(uint256 indexed itemId, uint256 indexed rentalId, address renter, uint256 refund);
-    event DeductionProposed(uint256 indexed itemId, uint256 indexed rentalId, uint256 amount, uint256 responseDeadline);
+    event DeductionProposed(uint256 indexed itemId, uint256 indexed rentalId, uint256 amount, uint256 deductionResponseDeadline);
     event DisputeOpened(uint256 indexed itemId, uint256 indexed rentalId, DisputeReason reason);
     event Withdrawal(address indexed recipient, uint256 amount);
 
@@ -104,6 +104,8 @@ contract EquipmentRental {
         deductionResponsePeriod = responseDuration;
     }
 
+    // Equipment and data access
+
     function addItem(
         string calldata description,
         uint256 rentalFee,
@@ -141,6 +143,8 @@ contract EquipmentRental {
         return items[itemId].ongoingRentalId == 0;
     }
 
+    // Reservations and collection
+
     function reserve(uint256 itemId) external payable itemExists(itemId) {
         Item storage item = items[itemId];
 
@@ -159,7 +163,7 @@ contract EquipmentRental {
             collectionDeadline: 0,
             returnDeadline: 0,
             inspectionDeadline: 0,
-            responseDeadline: 0,
+            deductionResponseDeadline: 0,
             proposedDeduction: 0,
             disputeReason: DisputeReason.None,
             escrow: msg.value,
@@ -185,6 +189,25 @@ contract EquipmentRental {
         rental.collectionDeadline = block.timestamp + collectionPeriod;
 
         emit ReservationAccepted(rental.itemId, rentalId, rental.collectionDeadline);
+    }
+
+    function confirmCollection(uint256 rentalId)
+        external
+        onlyOngoingRental(rentalId)
+        onlyRenter(rentalId)
+        inState(rentalId, RentalState.Accepted)
+    {
+        Rental storage rental = rentals[rentalId];
+        Item storage item = items[rental.itemId];
+
+        require(block.timestamp < rental.collectionDeadline, "Collection deadline passed");
+
+        rental.state = RentalState.Active;
+        rental.returnDeadline = block.timestamp + item.rentalDuration;
+        rental.escrow -= item.rentalFee;
+        withdrawalBalances[item.owner] += item.rentalFee;
+
+        emit CollectionConfirmed(rental.itemId, rentalId, item.owner, item.rentalFee, rental.returnDeadline);
     }
 
     function cancelReservation(uint256 rentalId)
@@ -223,24 +246,7 @@ contract EquipmentRental {
         emit ReservationExpired(rental.itemId, rentalId, rental.renter, refund);
     }
 
-    function confirmCollection(uint256 rentalId)
-        external
-        onlyOngoingRental(rentalId)
-        onlyRenter(rentalId)
-        inState(rentalId, RentalState.Accepted)
-    {
-        Rental storage rental = rentals[rentalId];
-        Item storage item = items[rental.itemId];
-
-        require(block.timestamp < rental.collectionDeadline, "Collection deadline passed");
-
-        rental.state = RentalState.Active;
-        rental.returnDeadline = block.timestamp + item.rentalDuration;
-        rental.escrow -= item.rentalFee;
-        withdrawalBalances[item.owner] += item.rentalFee;
-
-        emit CollectionConfirmed(rental.itemId, rentalId, item.owner, item.rentalFee, rental.returnDeadline);
-    }
+    // Returns and inspection
 
     function reportEquipmentReturned(uint256 rentalId)
         external
@@ -250,10 +256,25 @@ contract EquipmentRental {
     {
         Rental storage rental = rentals[rentalId];
 
+        require(block.timestamp < rental.returnDeadline, "Return deadline passed");
+
         rental.state = RentalState.ReturnRequested;
         rental.inspectionDeadline = block.timestamp + inspectionPeriod;
 
         emit ReturnRequested(rental.itemId, rentalId, rental.inspectionDeadline);
+    }
+
+    function claimOverdueDeposit(uint256 rentalId)
+        external
+        onlyOngoingRental(rentalId)
+        onlyItemOwner(rentalId)
+        inState(rentalId, RentalState.Active)
+    {
+        Rental storage rental = rentals[rentalId];
+
+        require(block.timestamp >= rental.returnDeadline, "Return deadline not reached");
+
+        _completeRental(rentalId, items[rental.itemId].deposit, SettlementReason.OverdueReturn);
     }
 
     function approveReturn(uint256 rentalId)
@@ -281,10 +302,10 @@ contract EquipmentRental {
         require(amount > 0 && amount <= items[rental.itemId].deposit, "Invalid deduction amount");
 
         rental.proposedDeduction = amount;
-        rental.responseDeadline = block.timestamp + deductionResponsePeriod;
+        rental.deductionResponseDeadline = block.timestamp + deductionResponsePeriod;
         rental.state = RentalState.DeductionProposed;
 
-        emit DeductionProposed(rental.itemId, rentalId, amount, rental.responseDeadline);
+        emit DeductionProposed(rental.itemId, rentalId, amount, rental.deductionResponseDeadline);
     }
 
     function finalizeUnreviewedReturn(uint256 rentalId)
@@ -298,13 +319,15 @@ contract EquipmentRental {
         _completeRental(rentalId, 0, SettlementReason.UnreviewedReturn);
     }
 
+    // Deduction responses
+
     function acceptDeduction(uint256 rentalId)
         external
         onlyOngoingRental(rentalId)
         onlyRenter(rentalId)
         inState(rentalId, RentalState.DeductionProposed)
     {
-        require(block.timestamp < rentals[rentalId].responseDeadline, "Response deadline passed");
+        require(block.timestamp < rentals[rentalId].deductionResponseDeadline, "Deduction response deadline passed");
 
         _completeRental(rentalId, rentals[rentalId].proposedDeduction, SettlementReason.AcceptedDeduction);
     }
@@ -315,32 +338,23 @@ contract EquipmentRental {
         onlyRenter(rentalId)
         inState(rentalId, RentalState.DeductionProposed)
     {
-        require(block.timestamp < rentals[rentalId].responseDeadline, "Response deadline passed");
+        require(block.timestamp < rentals[rentalId].deductionResponseDeadline, "Deduction response deadline passed");
 
         _openDispute(rentalId, DisputeReason.ProposedDeduction);
     }
 
-    function escalateUnansweredDeduction(uint256 rentalId)
+    function finalizeUnansweredDeduction(uint256 rentalId)
         external
         onlyOngoingRental(rentalId)
         onlyOwnerOrRenter(rentalId)
         inState(rentalId, RentalState.DeductionProposed)
     {
-        require(block.timestamp >= rentals[rentalId].responseDeadline, "Response deadline not reached");
+        require(block.timestamp >= rentals[rentalId].deductionResponseDeadline, "Deduction response deadline not reached");
 
-        _openDispute(rentalId, DisputeReason.ProposedDeduction);
+        _completeRental(rentalId, rentals[rentalId].proposedDeduction, SettlementReason.UnansweredDeduction);
     }
 
-    function openOverdueDispute(uint256 rentalId)
-        external
-        onlyOngoingRental(rentalId)
-        onlyItemOwner(rentalId)
-        inState(rentalId, RentalState.Active)
-    {
-        require(block.timestamp >= rentals[rentalId].returnDeadline, "Return deadline not reached");
-
-        _openDispute(rentalId, DisputeReason.OverdueReturn);
-    }
+    // Disputes and arbitration
 
     function resolveDispute(uint256 rentalId, uint256 ownerAmount)
         external
@@ -352,6 +366,23 @@ contract EquipmentRental {
 
         _completeRental(rentalId, ownerAmount, SettlementReason.ArbitratedDispute);
     }
+
+    // Withdrawals
+
+    function withdraw() external {
+        uint256 amount = withdrawalBalances[msg.sender];
+
+        require(amount > 0, "No funds to withdraw");
+
+        withdrawalBalances[msg.sender] = 0;
+        (bool success, ) = payable(msg.sender).call{value: amount}("");
+
+        require(success, "Withdrawal transfer failed");
+
+        emit Withdrawal(msg.sender, amount);
+    }
+
+    // Internal helpers
 
     function _cancelRental(uint256 rentalId) internal {
         Rental storage rental = rentals[rentalId];
@@ -386,18 +417,4 @@ contract EquipmentRental {
 
         emit RentalCompleted(rental.itemId, rentalId, ownerAmount, renterAmount, reason);
     }
-
-    function withdraw() external {
-        uint256 amount = withdrawalBalances[msg.sender];
-
-        require(amount > 0, "No funds to withdraw");
-
-        withdrawalBalances[msg.sender] = 0;
-        (bool success, ) = payable(msg.sender).call{value: amount}("");
-
-        require(success, "Withdrawal transfer failed");
-
-        emit Withdrawal(msg.sender, amount);
-    }
-
 }

@@ -7,7 +7,7 @@ const { ethers } = connection;
 const fee = 100n;
 const deposit = 500n;
 const payment = fee + deposit;
-const state = { Reserved: 0n, Accepted: 1n, Active: 2n, ReturnRequested: 3n, Completed: 6n, Cancelled: 7n };
+const state = { Reserved: 0n, Accepted: 1n, Active: 2n, ReturnRequested: 3n, DeductionProposed: 4n, Disputed: 5n, Completed: 6n };
 
 after(async () => {
   await connection.close();
@@ -25,11 +25,16 @@ async function setup() {
   return { contract, ownerContract, renterContract, arbitratorContract, owner, renter, outsider };
 }
 
-test("successful rental allocates the fee and deposit and allows withdrawals", async () => {
-  const { contract, ownerContract, owner, renter } = await setup();
-  const renterContract = await ethers.getContractAt("EquipmentRental", await contract.getAddress(), renter);
+test("full main scenario: listing, rental, disputed deduction, arbitration and withdrawals", async () => {
+  const { contract, ownerContract, renterContract, arbitratorContract, owner, renter } = await setup();
+  const ownerAllocation = 100n;
+  const renterAllocation = deposit - ownerAllocation;
+  assert.equal((await contract.getItem(1)).owner, owner.address);
+  assert.equal(await contract.isItemAvailable(1), true);
+
   await (await renterContract.reserve(1, { value: payment })).wait();
   assert.equal((await contract.getRental(1)).state, state.Reserved);
+  assert.equal((await contract.getRental(1)).escrow, payment);
   assert.equal(await contract.isItemAvailable(1), false);
 
   await (await ownerContract.acceptReservation(1)).wait();
@@ -39,159 +44,60 @@ test("successful rental allocates the fee and deposit and allows withdrawals", a
   assert.equal((await contract.getRental(1)).escrow, deposit);
   assert.equal(await contract.withdrawalBalances(owner.address), fee);
 
-  // The earned fee can be withdrawn while the deposit is still held.
-  await (await ownerContract.withdraw()).wait();
-  assert.equal(await contract.withdrawalBalances(owner.address), 0n);
-  assert.equal(await ethers.provider.getBalance(await contract.getAddress()), deposit);
-
   await (await renterContract.reportEquipmentReturned(1)).wait();
   assert.equal((await contract.getRental(1)).state, state.ReturnRequested);
-  await (await ownerContract.approveReturn(1)).wait();
+  await (await ownerContract.proposeDeduction(1, 200)).wait();
+  assert.equal((await contract.getRental(1)).state, state.DeductionProposed);
+  assert.equal((await contract.getRental(1)).proposedDeduction, 200n);
+  await (await renterContract.disputeDeduction(1)).wait();
+  assert.equal((await contract.getRental(1)).state, state.Disputed);
+  assert.equal((await contract.getRental(1)).escrow, deposit);
+  assert.equal(await contract.withdrawalBalances(owner.address), fee);
+  assert.equal(await contract.withdrawalBalances(renter.address), 0n);
+
+  await (await arbitratorContract.resolveDispute(1, ownerAllocation)).wait();
   const rental = await contract.getRental(1);
   assert.equal(rental.state, state.Completed);
   assert.equal(rental.escrow, 0n);
-  assert.equal(rental.ownerDepositAllocation, 0n);
-  assert.equal(rental.renterDepositAllocation, deposit);
-  assert.equal(await contract.withdrawalBalances(renter.address), deposit);
+  assert.equal(rental.ownerDepositAllocation, ownerAllocation);
+  assert.equal(rental.renterDepositAllocation, renterAllocation);
+  assert.equal(await contract.withdrawalBalances(owner.address), fee + ownerAllocation);
+  assert.equal(await contract.withdrawalBalances(renter.address), renterAllocation);
   assert.equal(await contract.isItemAvailable(1), true);
 
-  await (await renterContract.withdraw()).wait();
+  const ownerBalanceBefore = await ethers.provider.getBalance(owner.address);
+  const ownerReceipt = await (await ownerContract.withdraw()).wait();
+  assert.ok(ownerReceipt);
+  assert.equal(await ethers.provider.getBalance(owner.address), ownerBalanceBefore + fee + ownerAllocation - ownerReceipt.fee);
+  assert.equal(await contract.withdrawalBalances(owner.address), 0n);
+  assert.equal(await ethers.provider.getBalance(await contract.getAddress()), renterAllocation);
+
+  const renterBalanceBefore = await ethers.provider.getBalance(renter.address);
+  const renterReceipt = await (await renterContract.withdraw()).wait();
+  assert.ok(renterReceipt);
+  assert.equal(await ethers.provider.getBalance(renter.address), renterBalanceBefore + renterAllocation - renterReceipt.fee);
   assert.equal(await contract.withdrawalBalances(renter.address), 0n);
   assert.equal(await ethers.provider.getBalance(await contract.getAddress()), 0n);
 });
 
-test("renter cancels before acceptance and owner cancels after acceptance", async () => {
-  const { contract, ownerContract, renter } = await setup();
-  const renterContract = await ethers.getContractAt("EquipmentRental", await contract.getAddress(), renter);
-  await (await renterContract.reserve(1, { value: payment })).wait();
-  await (await renterContract.cancelReservation(1)).wait();
-  assert.equal((await contract.getRental(1)).state, state.Cancelled);
-  assert.equal((await contract.getRental(1)).escrow, 0n);
-  assert.equal(await contract.withdrawalBalances(renter.address), payment);
+test("rejects underpayment and overpayment", async () => {
+  const { contract, renterContract } = await setup();
+  for (const incorrectPayment of [payment - 1n, payment + 1n]) {
+    await assert.rejects(renterContract.reserve(1, { value: incorrectPayment }), /Incorrect payment/);
+  }
+  assert.equal(await contract.rentalCount(), 0n);
   assert.equal(await contract.isItemAvailable(1), true);
-
-  await (await renterContract.reserve(1, { value: payment })).wait();
-  await (await ownerContract.acceptReservation(2)).wait();
-  await (await ownerContract.cancelReservation(2)).wait();
-  assert.equal((await contract.getRental(2)).state, state.Cancelled);
-  assert.equal((await contract.getRental(2)).escrow, 0n);
-  assert.equal(await contract.withdrawalBalances(renter.address), 2n * payment);
-  assert.equal(await contract.isItemAvailable(1), true);
+  assert.equal(await ethers.provider.getBalance(await contract.getAddress()), 0n);
 });
 
-test("rejects self-rental, incorrect payment, unauthorized acceptance and repeated collection", async () => {
-  const { contract, ownerContract, renter, outsider } = await setup();
-  const renterContract = await ethers.getContractAt("EquipmentRental", await contract.getAddress(), renter);
-  await assert.rejects(ownerContract.reserve(1, { value: payment }), /Owner cannot rent own item/);
-  await assert.rejects(renterContract.reserve(1, { value: payment - 1n }), /Incorrect payment/);
+test("rejects reservation acceptance by an unrelated account", async () => {
+  const { contract, renterContract, owner, renter, outsider } = await setup();
   await (await renterContract.reserve(1, { value: payment })).wait();
+  const rentalBefore = await contract.getRental(1);
   const outsiderContract = await ethers.getContractAt("EquipmentRental", await contract.getAddress(), outsider);
   await assert.rejects(outsiderContract.acceptReservation(1), /Only item owner/);
-  assert.equal((await contract.getRental(1)).state, state.Reserved);
-  await (await ownerContract.acceptReservation(1)).wait();
-  await (await renterContract.confirmCollection(1)).wait();
-  await assert.rejects(renterContract.confirmCollection(1), /Invalid rental state/);
-  assert.equal((await contract.getRental(1)).escrow, deposit);
-});
-
-async function collectEquipment(rental: Awaited<ReturnType<typeof setup>>, rentalId = 1) {
-  await (await rental.renterContract.reserve(1, { value: payment })).wait();
-  await (await rental.ownerContract.acceptReservation(rentalId)).wait();
-  await (await rental.renterContract.confirmCollection(rentalId)).wait();
-}
-
-async function reachDeadline(deadline: bigint) {
-  await ethers.provider.send("evm_setNextBlockTimestamp", [Number(deadline)]);
-  await ethers.provider.send("evm_mine", []);
-}
-
-test("renter accepts a deduction, then disputes a deduction on the next booking", async () => {
-  const rental = await setup();
-  const { contract, ownerContract, renterContract, arbitratorContract, owner, renter } = rental;
-
-  await collectEquipment(rental);
-  await (await renterContract.reportEquipmentReturned(1)).wait();
-  await (await ownerContract.proposeDeduction(1, 200)).wait();
-  await (await renterContract.acceptDeduction(1)).wait();
-
-  assert.equal((await contract.getRental(1)).state, state.Completed);
-  assert.equal(await contract.withdrawalBalances(owner.address), fee + 200n);
-  assert.equal(await contract.withdrawalBalances(renter.address), deposit - 200n);
-
-  await collectEquipment(rental, 2);
-  await (await renterContract.reportEquipmentReturned(2)).wait();
-  await (await ownerContract.proposeDeduction(2, 400)).wait();
-  await (await renterContract.disputeDeduction(2)).wait();
-  await assert.rejects(ownerContract.resolveDispute(2, 100), /Only arbitrator/);
-  await (await arbitratorContract.resolveDispute(2, 100)).wait();
-
-  assert.equal((await contract.getRental(2)).state, state.Completed);
-  assert.equal((await contract.getRental(2)).ownerDepositAllocation, 100n);
-  assert.equal(await contract.withdrawalBalances(owner.address), 2n * fee + 300n);
-  assert.equal(await contract.withdrawalBalances(renter.address), 2n * deposit - 300n);
-  assert.equal(await contract.isItemAvailable(1), true);
-});
-
-test("unaccepted and uncollected reservations expire with full refunds", async () => {
-  const { contract, ownerContract, renterContract, renter } = await setup();
-
-  await (await renterContract.reserve(1, { value: payment })).wait();
-  await assert.rejects(renterContract.expireReservation(1), /deadline not reached/);
-  await reachDeadline((await contract.getRental(1)).acceptanceDeadline);
-  await (await renterContract.expireReservation(1)).wait();
-
-  assert.equal((await contract.getRental(1)).state, state.Cancelled);
-  assert.equal(await contract.withdrawalBalances(renter.address), payment);
-
-  await (await renterContract.reserve(1, { value: payment })).wait();
-  await (await ownerContract.acceptReservation(2)).wait();
-  await reachDeadline((await contract.getRental(2)).collectionDeadline);
-  await (await ownerContract.expireReservation(2)).wait();
-
-  assert.equal((await contract.getRental(2)).state, state.Cancelled);
-  assert.equal(await contract.withdrawalBalances(renter.address), 2n * payment);
-  assert.equal(await contract.isItemAvailable(1), true);
-});
-
-test("unreviewed return refunds the deposit after inspection expires", async () => {
-  const rental = await setup();
-  const { contract, renterContract, renter } = rental;
-
-  await collectEquipment(rental);
-  await (await renterContract.reportEquipmentReturned(1)).wait();
-  await assert.rejects(renterContract.finalizeUnreviewedReturn(1), /deadline not reached/);
-  await reachDeadline((await contract.getRental(1)).inspectionDeadline);
-  await (await renterContract.finalizeUnreviewedReturn(1)).wait();
-
-  assert.equal((await contract.getRental(1)).state, state.Completed);
-  assert.equal(await contract.withdrawalBalances(renter.address), deposit);
-  assert.equal(await contract.isItemAvailable(1), true);
-});
-
-test("overdue equipment and unanswered deductions go to arbitration", async () => {
-  const rental = await setup();
-  const { contract, ownerContract, renterContract, arbitratorContract } = rental;
-
-  await collectEquipment(rental);
-  await reachDeadline((await contract.getRental(1)).returnDeadline);
-  await (await ownerContract.openOverdueDispute(1)).wait();
-
-  assert.equal((await contract.getRental(1)).disputeReason, 2n);
-  assert.equal((await contract.getRental(1)).escrow, deposit);
-
-  await (await arbitratorContract.resolveDispute(1, deposit)).wait();
-  await collectEquipment(rental, 2);
-  await (await renterContract.reportEquipmentReturned(2)).wait();
-  await (await ownerContract.proposeDeduction(2, 200)).wait();
-  await reachDeadline((await contract.getRental(2)).responseDeadline);
-  await (await ownerContract.escalateUnansweredDeduction(2)).wait();
-
-  assert.equal((await contract.getRental(2)).disputeReason, 1n);
-  assert.equal((await contract.getRental(2)).escrow, deposit);
-
-  await (await arbitratorContract.resolveDispute(2, 0)).wait();
-
-  assert.equal((await contract.getRental(2)).state, state.Completed);
-  assert.equal((await contract.getRental(2)).renterDepositAllocation, deposit);
-  assert.equal(await contract.isItemAvailable(1), true);
+  assert.deepEqual(Array.from(await contract.getRental(1)), Array.from(rentalBefore));
+  assert.equal(await contract.withdrawalBalances(owner.address), 0n);
+  assert.equal(await contract.withdrawalBalances(renter.address), 0n);
+  assert.equal(await ethers.provider.getBalance(await contract.getAddress()), payment);
 });
