@@ -4,7 +4,7 @@ pragma solidity 0.8.28;
 contract EquipmentRental {
     enum RentalState { Reserved, Accepted, Active, ReturnRequested, DeductionProposed, Disputed, Completed, Cancelled }
     enum DisputeReason { None, ProposedDeduction, OverdueReturn }
-    enum SettlementReason { ApprovedReturn }
+    enum SettlementReason { ApprovedReturn, UnreviewedReturn, AcceptedDeduction, ArbitratedDispute }
 
     struct Item {
         address owner;
@@ -50,11 +50,13 @@ contract EquipmentRental {
     event CollectionConfirmed(uint256 indexed itemId, uint256 indexed rentalId, address owner, uint256 rentalFee, uint256 returnDeadline);
     event ReturnRequested(uint256 indexed itemId, uint256 indexed rentalId, uint256 inspectionDeadline);
     event RentalCompleted(uint256 indexed itemId, uint256 indexed rentalId, uint256 ownerAmount, uint256 renterAmount, SettlementReason reason);
+    event ReservationExpired(uint256 indexed itemId, uint256 indexed rentalId, address renter, uint256 refund);
+    event DeductionProposed(uint256 indexed itemId, uint256 indexed rentalId, uint256 amount, uint256 responseDeadline);
+    event DisputeOpened(uint256 indexed itemId, uint256 indexed rentalId, DisputeReason reason);
     event Withdrawal(address indexed recipient, uint256 amount);
 
     modifier itemExists(uint256 itemId) {
         require(items[itemId].owner != address(0), "Item does not exist");
-
         _;
     }
 
@@ -76,7 +78,6 @@ contract EquipmentRental {
 
     modifier onlyOwnerOrRenter(uint256 rentalId) {
         Rental storage rental = rentals[rentalId];
-
         require(msg.sender == items[rental.itemId].owner || msg.sender == rental.renter, "Only owner or renter");
         _;
     }
@@ -192,17 +193,34 @@ contract EquipmentRental {
         onlyOwnerOrRenter(rentalId)
     {
         Rental storage rental = rentals[rentalId];
-        Item storage item = items[rental.itemId];
 
         require(rental.state == RentalState.Reserved || rental.state == RentalState.Accepted, "Cannot cancel after collection");
 
         uint256 refund = rental.escrow;
-        rental.state = RentalState.Cancelled;
-        rental.escrow = 0;
-        item.ongoingRentalId = 0;
-        withdrawalBalances[rental.renter] += refund;
+
+        _cancelRental(rentalId);
 
         emit ReservationCancelled(rental.itemId, rentalId, rental.renter, refund);
+    }
+
+    function expireReservation(uint256 rentalId)
+        external
+        onlyOngoingRental(rentalId)
+        onlyOwnerOrRenter(rentalId)
+    {
+        Rental storage rental = rentals[rentalId];
+
+        require(rental.state == RentalState.Reserved || rental.state == RentalState.Accepted, "Invalid rental state");
+
+        uint256 deadline = rental.state == RentalState.Reserved ? rental.acceptanceDeadline : rental.collectionDeadline;
+
+        require(block.timestamp >= deadline, "Reservation deadline not reached");
+
+        uint256 refund = rental.escrow;
+
+        _cancelRental(rentalId);
+
+        emit ReservationExpired(rental.itemId, rentalId, rental.renter, refund);
     }
 
     function confirmCollection(uint256 rentalId)
@@ -245,17 +263,128 @@ contract EquipmentRental {
         inState(rentalId, RentalState.ReturnRequested)
     {
         Rental storage rental = rentals[rentalId];
-        Item storage item = items[rental.itemId];
 
         require(block.timestamp < rental.inspectionDeadline, "Inspection deadline passed");
 
+        _completeRental(rentalId, 0, SettlementReason.ApprovedReturn);
+    }
+
+    function proposeDeduction(uint256 rentalId, uint256 amount)
+        external
+        onlyOngoingRental(rentalId)
+        onlyItemOwner(rentalId)
+        inState(rentalId, RentalState.ReturnRequested)
+    {
+        Rental storage rental = rentals[rentalId];
+
+        require(block.timestamp < rental.inspectionDeadline, "Inspection deadline passed");
+        require(amount > 0 && amount <= items[rental.itemId].deposit, "Invalid deduction amount");
+
+        rental.proposedDeduction = amount;
+        rental.responseDeadline = block.timestamp + deductionResponsePeriod;
+        rental.state = RentalState.DeductionProposed;
+
+        emit DeductionProposed(rental.itemId, rentalId, amount, rental.responseDeadline);
+    }
+
+    function finalizeUnreviewedReturn(uint256 rentalId)
+        external
+        onlyOngoingRental(rentalId)
+        onlyOwnerOrRenter(rentalId)
+        inState(rentalId, RentalState.ReturnRequested)
+    {
+        require(block.timestamp >= rentals[rentalId].inspectionDeadline, "Inspection deadline not reached");
+
+        _completeRental(rentalId, 0, SettlementReason.UnreviewedReturn);
+    }
+
+    function acceptDeduction(uint256 rentalId)
+        external
+        onlyOngoingRental(rentalId)
+        onlyRenter(rentalId)
+        inState(rentalId, RentalState.DeductionProposed)
+    {
+        require(block.timestamp < rentals[rentalId].responseDeadline, "Response deadline passed");
+
+        _completeRental(rentalId, rentals[rentalId].proposedDeduction, SettlementReason.AcceptedDeduction);
+    }
+
+    function disputeDeduction(uint256 rentalId)
+        external
+        onlyOngoingRental(rentalId)
+        onlyRenter(rentalId)
+        inState(rentalId, RentalState.DeductionProposed)
+    {
+        require(block.timestamp < rentals[rentalId].responseDeadline, "Response deadline passed");
+
+        _openDispute(rentalId, DisputeReason.ProposedDeduction);
+    }
+
+    function escalateUnansweredDeduction(uint256 rentalId)
+        external
+        onlyOngoingRental(rentalId)
+        onlyOwnerOrRenter(rentalId)
+        inState(rentalId, RentalState.DeductionProposed)
+    {
+        require(block.timestamp >= rentals[rentalId].responseDeadline, "Response deadline not reached");
+
+        _openDispute(rentalId, DisputeReason.ProposedDeduction);
+    }
+
+    function openOverdueDispute(uint256 rentalId)
+        external
+        onlyOngoingRental(rentalId)
+        onlyItemOwner(rentalId)
+        inState(rentalId, RentalState.Active)
+    {
+        require(block.timestamp >= rentals[rentalId].returnDeadline, "Return deadline not reached");
+
+        _openDispute(rentalId, DisputeReason.OverdueReturn);
+    }
+
+    function resolveDispute(uint256 rentalId, uint256 ownerAmount)
+        external
+        onlyOngoingRental(rentalId)
+        inState(rentalId, RentalState.Disputed)
+    {
+        require(msg.sender == arbitrator, "Only arbitrator");
+        require(ownerAmount <= items[rentals[rentalId].itemId].deposit, "Allocation exceeds deposit");
+
+        _completeRental(rentalId, ownerAmount, SettlementReason.ArbitratedDispute);
+    }
+
+    function _cancelRental(uint256 rentalId) internal {
+        Rental storage rental = rentals[rentalId];
+
+        withdrawalBalances[rental.renter] += rental.escrow;
+        rental.escrow = 0;
+        rental.state = RentalState.Cancelled;
+        items[rental.itemId].ongoingRentalId = 0;
+    }
+
+    function _openDispute(uint256 rentalId, DisputeReason reason) internal {
+        Rental storage rental = rentals[rentalId];
+
+        rental.state = RentalState.Disputed;
+        rental.disputeReason = reason;
+
+        emit DisputeOpened(rental.itemId, rentalId, reason);
+    }
+
+    function _completeRental(uint256 rentalId, uint256 ownerAmount, SettlementReason reason) internal {
+        Rental storage rental = rentals[rentalId];
+        Item storage item = items[rental.itemId];
+        uint256 renterAmount = item.deposit - ownerAmount;
+
         rental.state = RentalState.Completed;
         rental.escrow = 0;
-        rental.renterDepositAllocation = item.deposit;
+        rental.ownerDepositAllocation = ownerAmount;
+        rental.renterDepositAllocation = renterAmount;
         item.ongoingRentalId = 0;
-        withdrawalBalances[rental.renter] += item.deposit;
+        withdrawalBalances[item.owner] += ownerAmount;
+        withdrawalBalances[rental.renter] += renterAmount;
 
-        emit RentalCompleted(rental.itemId, rentalId, 0, item.deposit, SettlementReason.ApprovedReturn);
+        emit RentalCompleted(rental.itemId, rentalId, ownerAmount, renterAmount, reason);
     }
 
     function withdraw() external {

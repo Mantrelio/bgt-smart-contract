@@ -1,8 +1,8 @@
 # Įrangos nuoma su užstatu
 
-`EquipmentRentalContract` modelis skirtas **įrangos rezervacijoms, nuomos mokesčiui ir užstatui valdyti**. Skirtingai nuo bazinio prekybos scenarijaus, įranga grąžinama ir nuomojama pakartotinai, o užstatas paskirstomas pagal grąžinimo patikrą arba arbitro sprendimą. Viena sutartis valdo kelių savininkų įrangą ir nepriklausomas nuomas.
+`EquipmentRental` modelis skirtas **įrangos rezervacijoms, nuomos mokesčiui ir užstatui valdyti**. Skirtingai nuo bazinio prekybos scenarijaus, įranga grąžinama ir nuomojama pakartotinai, o užstatas paskirstomas pagal grąžinimo patikrą arba arbitro sprendimą. Viena sutartis valdo kelių savininkų įrangą ir nepriklausomas nuomas.
 
-**Įgyvendinimo būsena:** veikia Hardhat, TypeScript ir ethers.js aplinka bei `contracts/SetupCheck.sol` patikros sutartis. Toliau aprašytas nuomos modelis; nuomos sutartis ir DApp dar neįgyvendintos.
+**Įgyvendinimo būsena:** `EquipmentRental` sutartis ir jos automatiniai testai įgyvendinti. DApp dar neįgyvendinta.
 
 ## Dalyviai ir teisės
 
@@ -94,7 +94,11 @@ npm run accounts
 
 Pirmajam diegimui ir kompiliatoriaus atsisiuntimui reikia interneto. Jei PowerShell blokuoja `npm.ps1`, naudokite `npm.cmd`.
 
-`test/setup.ts` tikrina keturias atskiras finansuotas paskyras ir `SetupCheck` įdiegimą bei nuskaitymą. `scripts/accounts.ts` išveda pirmų keturių paskyrų adresus ir likučius. **Nuomos modelio šie testai dar netikrina**.
+`npm test` paleidžia 7 nuomos scenarijų testus:
+
+- `test/equipment-rental.ts`: 7 nuomos scenarijų testai – sėkminga nuoma su lėšų atsiėmimu, rezervacijos atšaukimas, neleistini veiksmai, išskaitos priėmimas ir užginčijimas, rezervacijos terminų pabaiga, nepatikrintas grąžinimas bei arbitražas dėl vėlavimo ar neatsakytos išskaitos.
+
+`scripts/accounts.ts` išveda pirmų keturių paskyrų adresus ir likučius.
 
 Vietinį mazgą paleiskite viename terminale:
 
