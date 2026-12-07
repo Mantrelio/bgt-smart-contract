@@ -5,7 +5,12 @@
   "type": "module",
   "scripts": {
     "compile": "hardhat compile",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "npm run typecheck:contract && npm run typecheck:frontend",
+    "typecheck:contract": "tsc --noEmit",
+    "typecheck:frontend": "tsc -p frontend/tsconfig.json",
+    "dev": "vite frontend --host 127.0.0.1",
+    "build": "npm run typecheck:frontend && vite build frontend",
+    "preview": "vite preview frontend --host 127.0.0.1",
     "test": "hardhat test nodejs",
     "node": "hardhat node --network default --hostname 127.0.0.1",
     "deploy": "hardhat run scripts/deploy.ts"
@@ -17,8 +22,15 @@
     "@nomicfoundation/hardhat-ethers": "4.2.3",
     "@nomicfoundation/hardhat-node-test-runner": "3.1.3",
     "@types/node": "24.19.4",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
     "ethers": "6.17.0",
     "hardhat": "3.24.0",
-    "typescript": "6.0.3"
+    "typescript": "6.0.3",
+    "vite": "8.4.2"
+  },
+  "dependencies": {
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
   }
 }

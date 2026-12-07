@@ -4,6 +4,8 @@ artifacts/
 cache/
 coverage/
 coverage.json
+frontend/dist/
+frontend/public/deployment.json
 *.log
 *.pdf
 .env

@@ -2,7 +2,7 @@
 
 `EquipmentRental` modelis skirtas **įrangos rezervacijoms, nuomos mokesčiui ir užstatui valdyti**. Skirtingai nuo bazinio prekybos scenarijaus, įranga grąžinama ir nuomojama pakartotinai, o užstatas paskirstomas pagal grąžinimo patikrą arba arbitro sprendimą. Viena sutartis valdo kelių savininkų įrangą ir nepriklausomas nuomas.
 
-**Įgyvendinimo būsena:** `EquipmentRental` sutartis ir jos automatiniai testai įgyvendinti. DApp dar neįgyvendinta.
+Vietinė React DApp leidžia per MetaMask rezervuoti įrangą, atlikti nuomos veiksmus, spręsti ginčus ir atsiimti priskirtas lėšas. Pradinę įrangą sukuria diegimo skriptas. Sąsaja skirta vietiniam Hardhat tinklui (`chain ID` 31337).
 
 ## Dalyviai ir teisės
 
@@ -83,13 +83,14 @@ Etapo pradžioje jo terminas apskaičiuojamas pagal `block.timestamp`, trukmės 
 
 ## Paleidimas ir patikra
 
-Reikia **Node.js 24** (`.nvmrc`). Naudojama Hardhat 3.24.0, Solidity 0.8.28, ethers.js 6.17.0 ir TypeScript 6.0.3; priklausomybės užfiksuotos `package-lock.json`. Projekto šaknyje:
+Reikia **Node.js 24.23.0** (`.nvmrc`) ir naršyklės MetaMask plėtinio. Naudojama Hardhat 3.24.0, Solidity 0.8.28, ethers.js 6.17.0, TypeScript 6.0.3, React 19.3.1 ir Vite 8.4.2; priklausomybės užfiksuotos `package-lock.json`. Projekto šaknyje:
 
 ```sh
 npm ci
 npm run typecheck
 npm run compile
 npm test
+npm run build
 ```
 
 Pirmajam diegimui ir kompiliatoriaus atsisiuntimui reikia interneto. Jei PowerShell blokuoja `npm.ps1`, naudokite `npm.cmd`.
@@ -100,7 +101,9 @@ Pirmajam diegimui ir kompiliatoriaus atsisiuntimui reikia interneto. Jei PowerSh
 - Neteisingos mokėjimo sumos atmetimą.
 - Svetimos paskyros bandymo patvirtinti rezervaciją atmetimą, nekeičiant nuomos duomenų ar lėšų apskaitos.
 
-Testai patys įdiegia naują sutartį laikiname vietiniame tinkle. Prieš `npm test` nereikia paleisti atskiro mazgo ar vykdyti diegimo komandos.
+Sutarties testai patys įdiegia naują sutartį laikiname vietiniame tinkle. Prieš `npm test` nereikia paleisti atskiro mazgo ar vykdyti diegimo komandos.
+
+`npm run build` sukuria sąsajos versiją, kurią galima atverti per `npm run preview`.
 
 Vietinį mazgą paleiskite viename terminale:
 
@@ -114,7 +117,7 @@ Kitame terminale įdiekite sutartį:
 npm run deploy -- --network localhost
 ```
 
-`scripts/deploy.ts` įdiegia `EquipmentRental` ir sukuria vieną laisvą įrangos įrašą (`itemId = 1`, „Camera“). Nuomos mokestis – **0,01 ETH**, užstatas – **0,1 ETH**, taigi rezervuojant reikia tiksliai **0,11 ETH**. Skriptas konvertuoja ETH į sveikuosius wei per `ethers.parseEther()`. Nuomos trukmė – 86 400 sekundžių (24 valandos), kiekvieno atsakymo etapo trukmė – 3 600 sekundžių (1 valanda).
+`scripts/deploy.ts` įdiegia `EquipmentRental` ir sukuria vieną laisvą įrangos įrašą (`itemId = 1`, „Camera“). Nuomos mokestis – **0,01 ETH**, užstatas – **0,1 ETH**, taigi rezervuojant reikia tiksliai **0,11 ETH**. Nuomos trukmė – 24 valandos, kiekvieno atsakymo etapo trukmė – 1 valanda.
 
 Naudojamos vietinio mazgo paskyros:
 
@@ -125,6 +128,61 @@ Naudojamos vietinio mazgo paskyros:
 | 2 | Arbitras |
 | 3 | Pašalinis dalyvis neleistiniems veiksmams tikrinti |
 
-Skriptas išveda sutarties ir dalyvių adresus. Įdiegimas dar nepradeda nuomos. Pakartotinis diegimo komandos vykdymas sukuria naują sutartį; naudokite naujausią išvestą adresą. Parametrus ir pradinę įrangą galima pakeisti `scripts/deploy.ts` prieš diegiant. `--network localhost` nukreipia diegimą į veikiantį vietinį mazgą; be jo naudojamas laikinas tinklas, kurio būsena baigus skriptą neišlieka.
+Skriptas išveda sutarties ir dalyvių adresus. Diegiant `localhost` tinkle, jis įrašo tinklo ID, sutarties adresą ir ABI į `frontend/public/deployment.json`. DApp sutarties konfigūraciją nuskaito iš šio failo.
+
+Įdiegimas dar nepradeda nuomos. Pakartotinis diegimas sukuria naują sutartį ir perrašo konfigūraciją. Parametrus ir pradinę įrangą galima pakeisti `scripts/deploy.ts` prieš diegiant. `--network localhost` nukreipia diegimą į veikiantį vietinį mazgą; be jo naudojamas laikinas tinklas, kurio būsena baigus skriptą neišlieka, o DApp konfigūracija neeksportuojama.
 
 **RPC:** `http://127.0.0.1:8545`, **`chain ID`:** `31337`. Hardhat paskyros skirtos tik vietiniam kūrimui. Paleidus mazgą iš naujo būsena atkuriama iš pradžių.
+
+Trečiame terminale paleiskite sąsają:
+
+```sh
+npm run dev
+```
+
+Atverkite terminale nurodytą adresą, paprastai `http://127.0.0.1:5173`. Vite ir RPC pasiekiami tik šiame kompiuteryje.
+
+### MetaMask paskyros ir veiksmai
+
+1. MetaMask pridėkite vietinį tinklą: pavadinimas „Hardhat Local“, RPC `http://127.0.0.1:8545`, grandinės ID `31337`, valiuta `ETH`. Pasirinkite šį tinklą.
+2. Iš veikiančio Hardhat mazgo terminalo importuokite paskyrų 0, 1 ir 2 privačius raktus kaip atskiras MetaMask paskyras. Jų adresus sutikrinkite su diegimo skripto išvestimi. Tai viešai žinomi bandomieji raktai; naudokite juos tik vietiniame tinkle.
+3. DApp paspauskite „Prisijungti prie MetaMask“ ir suteikite prieigą šioms paskyroms.
+4. Pasirinkę nuomininko paskyrą rezervuokite „Camera“ už 0,11 ETH. Savininkas patvirtina rezervaciją; nuomininkas patvirtina įrangos gavimą, vėliau praneša apie grąžinimą.
+5. Savininkas patvirtina švarų grąžinimą arba įveda išskaitą, pvz., `0.04` ETH. Nuomininkas gali ją priimti arba užginčyti. Ginčo atveju arbitras įveda savininkui skiriamą užstato dalį, pvz., `0.02` ETH; likutis skiriamas nuomininkui.
+6. Savininkas ir nuomininkas savo paskyromis atskirai paspaudžia „Atsiimti lėšas“. Pavyzdyje savininkui priklauso 0,01 ETH mokestis ir 0,02 ETH užstato, nuomininkui – 0,08 ETH užstato. Tinklo transakcijų mokesčiai apskaitomi atskirai piniginėje.
+
+Paskyrą keiskite MetaMask; sąsaja atnaujina jos duomenis ir galimus veiksmus. Transakcijas patvirtinkite piniginėje. Sąsaja rodo laukimą, rezultatą arba klaidą ir po patvirtinimo atnaujina duomenis.
+
+### Sąsajos ir sutarties funkcijos
+
+| Sąsajos veiksmas | Sutarties funkcija |
+| --- | --- |
+| Rezervuoti ir sumokėti | `reserve(itemId)` su tikslia mokesčio ir užstato suma |
+| Patvirtinti rezervaciją / įrangos gavimą | `acceptReservation(rentalId)` / `confirmCollection(rentalId)` |
+| Atšaukti / užbaigti pasibaigusią rezervaciją | `cancelReservation(rentalId)` / `expireReservation(rentalId)` |
+| Pranešti apie grąžinimą / prisiskirti užstatą dėl vėlavimo | `reportEquipmentReturned(rentalId)` / `claimOverdueDeposit(rentalId)` |
+| Patvirtinti grąžinimą / pasiūlyti išskaitą | `approveReturn(rentalId)` / `proposeDeduction(rentalId, amount)` |
+| Priimti / užginčyti išskaitą | `acceptDeduction(rentalId)` / `disputeDeduction(rentalId)` |
+| Užbaigti nepatikrintą grąžinimą / neatsakytą išskaitą | `finalizeUnreviewedReturn(rentalId)` / `finalizeUnansweredDeduction(rentalId)` |
+| Paskirstyti užstatą | `resolveDispute(rentalId, ownerAmount)` |
+| Atsiimti lėšas | `withdraw()` |
+
+ETH įvestyse naudokite tašką ir iki 18 skaitmenų po jo. Išskaita turi būti `(0, užstatas]`, arbitro savininkui skiriama dalis – `[0, užstatas]`.
+
+### Pakartotinis diegimas ir tinklo atkūrimas
+
+Norėdami pradėti nuo pradinės būsenos, sustabdykite vietinį mazgą su `Ctrl+C`, vėl paleiskite `npm run node` ir kitame terminale pakartokite `npm run deploy -- --network localhost`. Atnaujinkite DApp puslapį. Naudojant `npm run preview`, po naujo diegimo dar kartą vykdykite `npm run build`.
+
+## Patikros rezultatai
+
+Sėkmingai atlikti sutarties diegimas, kompiliacija, TypeScript patikra, sąsajos kūrimas ir visi 3 sutarties testai.
+
+Naršyklėje su imituotu piniginės teikėju patikrinti pagrindinis scenarijus, alternatyvios eigos ir paskyros bei tinklo keitimas.
+
+Sąsajos vaizdai po ginčo išsprendimo ir lėšų atsiėmimo, naudojant imituotą piniginės teikėją: [1280 px ekranas](docs/local-dapp-desktop.png), [390 px ekranas](docs/local-dapp-mobile.png).
+
+**Rankinė MetaMask patikra dar neatlikta:** reikia patikrinti visą DApp eigą, paskyros pakeitimą ir transakcijos atšaukimą piniginėje.
+
+## Techniniai šaltiniai
+
+Piniginės užklausos ir įvykiai remiasi [EIP-1193 specifikacija](https://github.com/ethereum/EIPs/blob/master/EIPS/eip-1193.md). `BrowserProvider`, `parseEther`, `formatEther` ir transakcijų laukimas naudojami pagal [ethers v6 dokumentaciją](https://docs.ethers.org/v6/single-page/).
