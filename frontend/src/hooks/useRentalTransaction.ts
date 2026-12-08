@@ -8,20 +8,28 @@ import {
   rentalActionLabels,
 } from "../constants/rental.ts";
 import { addressesMatch } from "../utils/rentalRules.ts";
-import type { RentalContractAction } from "../types/rental.ts";
+import type {
+  EquipmentListingTerms,
+  RentalContractAction,
+} from "../types/rental.ts";
 import type { WalletRentalData } from "./useEquipmentRentalData.ts";
 import type {
   BrowserWalletProvider,
   WalletConnectionState,
 } from "./useWalletConnection.ts";
 
-export interface RentalTransactionRequest {
-  contractAction: RentalContractAction;
-  equipmentId?: bigint;
-  rentalId?: bigint;
-  depositAllocationWei?: bigint;
-  reservationPaymentWei?: bigint;
-}
+export type RentalTransactionRequest =
+  | {
+      contractAction: "addItem";
+      listingTerms: EquipmentListingTerms;
+    }
+  | {
+      contractAction: RentalContractAction;
+      equipmentId?: bigint;
+      rentalId?: bigint;
+      depositAllocationWei?: bigint;
+      reservationPaymentWei?: bigint;
+    };
 
 export type SubmitRentalTransaction = (
   transactionRequest: RentalTransactionRequest,
@@ -61,13 +69,8 @@ export function useRentalTransaction({
       ? transactionFeedback
       : undefined;
 
-  const submitTransaction: SubmitRentalTransaction = async ({
-    contractAction,
-    equipmentId,
-    rentalId,
-    depositAllocationWei,
-    reservationPaymentWei,
-  }) => {
+  const submitTransaction: SubmitRentalTransaction = async (transactionRequest) => {
+    const { contractAction } = transactionRequest;
     if (
       transactionInProgressRef.current ||
       !walletProvider ||
@@ -151,16 +154,28 @@ export function useRentalTransaction({
         transactionSigner,
       );
 
-      const contractFunctionArguments: bigint[] = [];
+      const contractFunctionArguments: (string | bigint)[] = [];
+      let reservationPaymentWei: bigint | undefined;
 
-      if (contractAction === "reserve" && equipmentId !== undefined) {
-        contractFunctionArguments.push(equipmentId);
-      } else if (rentalId !== undefined) {
-        contractFunctionArguments.push(rentalId);
-      }
-
-      if (depositAllocationWei !== undefined) {
-        contractFunctionArguments.push(depositAllocationWei);
+      if (transactionRequest.contractAction === "addItem") {
+        const terms = transactionRequest.listingTerms;
+        contractFunctionArguments.push(
+          terms.description,
+          terms.rentalFeeWei,
+          terms.depositWei,
+          terms.rentalDurationSeconds,
+        );
+      } else {
+        const { equipmentId, rentalId, depositAllocationWei } = transactionRequest;
+        reservationPaymentWei = transactionRequest.reservationPaymentWei;
+        if (contractAction === "reserve" && equipmentId !== undefined) {
+          contractFunctionArguments.push(equipmentId);
+        } else if (rentalId !== undefined) {
+          contractFunctionArguments.push(rentalId);
+        }
+        if (depositAllocationWei !== undefined) {
+          contractFunctionArguments.push(depositAllocationWei);
+        }
       }
 
       const submittedTransaction = (await equipmentRentalContract.getFunction(
@@ -185,7 +200,7 @@ export function useRentalTransaction({
       }
 
       reportTransactionStatus(
-        "Transakcija patvirtinta. Lėšų ir nuomų duomenys atnaujinami.",
+        "Transakcija patvirtinta. Sutarties duomenys atnaujinami.",
         transactionReceipt.hash,
       );
 

@@ -28,6 +28,7 @@ export const rentalStateLabels = [
 ];
 
 export const rentalActionLabels = {
+  addItem: "Paskelbti įrangą",
   reserve: "Rezervuoti ir sumokėti",
   acceptReservation: "Patvirtinti rezervaciją",
   confirmCollection: "Patvirtinti įrangos gavimą",

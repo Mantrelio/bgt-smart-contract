@@ -2,7 +2,7 @@
 
 `EquipmentRental` modelis skirtas **įrangos rezervacijoms, nuomos mokesčiui ir užstatui valdyti**. Skirtingai nuo bazinio prekybos scenarijaus, įranga grąžinama ir nuomojama pakartotinai, o užstatas paskirstomas pagal grąžinimo patikrą arba arbitro sprendimą. Viena sutartis valdo kelių savininkų įrangą ir nepriklausomas nuomas.
 
-Vietinė React DApp leidžia per MetaMask rezervuoti įrangą, atlikti nuomos veiksmus, spręsti ginčus ir atsiimti priskirtas lėšas. Pradinę įrangą sukuria diegimo skriptas. Sąsaja skirta vietiniam Hardhat tinklui (`chain ID` 31337).
+Vietinė React DApp leidžia per MetaMask paskelbti ir rezervuoti įrangą, atlikti nuomos veiksmus, spręsti ginčus ir atsiimti priskirtas lėšas. Vieną pradinį įrangos įrašą sukuria diegimo skriptas, kitus gali paskelbti dalyviai. Sąsaja skirta vietiniam Hardhat tinklui (`chain ID` 31337).
 
 ## Dalyviai ir teisės
 
@@ -153,10 +153,21 @@ Atverkite terminale nurodytą adresą, paprastai `http://127.0.0.1:5173`. Vite i
 
 Paskyrą keiskite MetaMask; sąsaja atnaujina jos duomenis ir galimus veiksmus. Transakcijas patvirtinkite piniginėje. Sąsaja rodo laukimą, rezultatą arba klaidą ir po patvirtinimo atnaujina duomenis.
 
+### Įrangos skelbimas ir kelios nuomos
+
+Skiltyje „Įranga“ užpildykite formą „Paskelbti įrangą“: aprašą, nuomos mokestį ir užstatą ETH bei trukmę sveikomis sekundėmis, pvz., `86400` (24 valandos). Sumos ir trukmė turi būti teigiamos. Patvirtinus transakciją atsiranda nauja kortelė; savininku tampa ją pateikusi paskyra. Mokestis ir užstatas šiame žingsnyje nepervedami. Arbitras įrangos skelbti negali.
+
+Kelių savininkų pavyzdžiui 0 paskyra gali paskelbti „Tripod“ (`0.02` ETH, `0.2` ETH, `86400` s), o papildomai į MetaMask importuota 3 paskyra – „Drill“ (`0.03` ETH, `0.3` ETH, `7200` s). 1 paskyra gali rezervuoti abu daiktus ir vykdyti nuomas atskirai; kiekvieną patvirtina jos savininkas. Užbaigus vieną nuomą kita lieka užimta ir jos užstatas neišmokamas. 3 paskyra šiame pavyzdyje yra antrojo daikto savininkė, todėl nebėra pašalinė jo nuomos atžvilgiu.
+
+Patvirtinus gavimą savininkas jau gali atsiimti nuomos mokestį, nors užstatas dar laikomas sutartyje. Po grąžinimo užstatas paskirstomas atskirai; kiekvienas dalyvis atsiima savo bendrą likutį. `withdraw()` neleidžia pasirinkti vienos nuomos ar atskiros mokesčio dalies.
+
+Atšaukę arba užbaigę nuomą rezervuokite tą pačią įrangą dar kartą. Nauja nuoma gauna kitą ID, o ankstesnė lieka skiltyje „Nuomos ir istorija“ su dalyviais, terminais ir paskirstymo rezultatu. Neatsiimti likučiai naujai rezervacijai netrukdo.
+
 ### Sąsajos ir sutarties funkcijos
 
 | Sąsajos veiksmas | Sutarties funkcija |
 | --- | --- |
+| Paskelbti įrangą | `addItem(description, rentalFee, deposit, rentalDuration)`; sumos wei, trukmė sekundėmis |
 | Rezervuoti ir sumokėti | `reserve(itemId)` su tikslia mokesčio ir užstato suma |
 | Patvirtinti rezervaciją / įrangos gavimą | `acceptReservation(rentalId)` / `confirmCollection(rentalId)` |
 | Atšaukti / užbaigti pasibaigusią rezervaciją | `cancelReservation(rentalId)` / `expireReservation(rentalId)` |
@@ -175,9 +186,13 @@ Norėdami pradėti nuo pradinės būsenos, sustabdykite vietinį mazgą su `Ctrl
 
 ## Patikros rezultatai
 
-Sėkmingai atlikti sutarties diegimas, kompiliacija, TypeScript patikra, sąsajos kūrimas ir visi 3 sutarties testai.
+Su Node.js 24.23.0 sėkmingai atliktos kompiliacija, abi TypeScript patikros, sąsajos produkcinis kūrimas ir 3 sutarties testai.
 
 Naršyklėje su imituotu piniginės teikėju patikrinti pagrindinis scenarijus, alternatyvios eigos ir paskyros bei tinklo keitimas.
+
+Su Chrome 159.0.8154.58 ir Playwright 1.65.2, naudojant tikrą atskirą vietinį Hardhat mazgą bei imituotą EIP-1193 teikėją, papildomai patikrinti skelbimai iš dviejų savininkų paskyrų, lygiagrečios nuomos, mokesčio atsiėmimas iki užstato paskirstymo, atšaukimas abiejose būsenose, pakartotinės rezervacijos su matoma istorija, švarūs grąžinimai, priimtos išskaitos, arbitražas ir visos penkios terminų eigos. Taip pat patikrintos skelbimo įvesties klaidos, piniginės atmetimas ir pakartojimas, dvigubo pateikimo blokavimas bei draudimas skelbti neprisijungus ar arbitro paskyra. Baigus nuomas ir atsiėmus visus likučius sutarties ETH balansas buvo nulinis; nepagautų naršyklės klaidų nebuvo.
+
+Skelbimo formos ir kelių savininkų įrangos vaizdai su imituotu piniginės teikėju: [1280 px ekranas](docs/custom-model-desktop.png), [390 px ekranas](docs/custom-model-mobile.png). Abu vaizdai patikrinti vizualiai; siaurame ekrane horizontalaus slinkimo nebuvo.
 
 Sąsajos vaizdai po ginčo išsprendimo ir lėšų atsiėmimo, naudojant imituotą piniginės teikėją: [1280 px ekranas](docs/local-dapp-desktop.png), [390 px ekranas](docs/local-dapp-mobile.png).
 

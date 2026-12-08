@@ -1,4 +1,5 @@
 import { EquipmentCard } from "./components/EquipmentCard.tsx";
+import { EquipmentListingForm } from "./components/EquipmentListingForm.tsx";
 import { WithdrawableFundsPanel } from "./components/WithdrawableFundsPanel.tsx";
 import { RentalCard } from "./components/RentalCard.tsx";
 import { TransactionStatusPanel } from "./components/TransactionStatusPanel.tsx";
@@ -99,6 +100,11 @@ export function App() {
           <section id="equipment">
             <h2>Įranga</h2>
 
+            <EquipmentListingForm
+              key={walletConnection.sessionId}
+              {...rentalActionProps}
+            />
+
             <div className="grid">
               {rentalSnapshot.equipmentItems.map((equipmentItem) => (
                 <EquipmentCard
@@ -110,7 +116,7 @@ export function App() {
 
               {rentalSnapshot.equipmentItems.length === 0 && (
                 <p>
-                  Įrangos įrašų nėra. Pradinę įrangą sukuria diegimo skriptas.
+                  Įrangos įrašų nėra. Prisijunkite ir paskelbkite savo įrangą.
                 </p>
               )}
             </div>

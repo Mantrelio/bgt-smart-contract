@@ -1,4 +1,7 @@
 const contractRevertMessages: Record<string, string> = {
+  "Arbitrator cannot list equipment": "Arbitras negali skelbti įrangos.",
+  "Description must not be empty": "Įveskite įrangos aprašą.",
+  "Item terms must be positive": "Nuomos mokestis, užstatas ir trukmė turi būti teigiami.",
   "Item does not exist": "Įrangos įrašo nėra.",
   "Rental does not exist": "Nuomos įrašo nėra.",
   "Rental is no longer ongoing": "Ši nuoma jau baigta. Atnaujinkite duomenis.",

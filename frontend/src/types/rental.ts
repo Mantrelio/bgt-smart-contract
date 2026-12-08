@@ -10,6 +10,13 @@ export interface EquipmentItem {
   ongoingRentalId: bigint;
 }
 
+export interface EquipmentListingTerms {
+  description: string;
+  rentalFeeWei: bigint;
+  depositWei: bigint;
+  rentalDurationSeconds: bigint;
+}
+
 export interface Rental {
   rentalId: bigint;
   equipmentId: bigint;
@@ -27,4 +34,4 @@ export interface Rental {
   renterDepositAllocationWei: bigint;
 }
 
-export type RentalContractAction = keyof typeof rentalActionLabels;
+export type RentalContractAction = Exclude<keyof typeof rentalActionLabels, "addItem">;
