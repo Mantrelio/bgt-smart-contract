@@ -13,6 +13,30 @@ export function addressesMatch(
   return firstAddress?.toLowerCase() === secondAddress.toLowerCase();
 }
 
+export function getRentalsForAccount(
+  rentals: Rental[],
+  equipmentItems: EquipmentItem[],
+  accountAddress: string | undefined,
+  arbitratorAddress: string,
+): Rental[] {
+  if (!accountAddress) return [];
+
+  // The arbitrator needs access to rentals to review and resolve disputes.
+  if (addressesMatch(accountAddress, arbitratorAddress)) return rentals;
+
+  return rentals.filter((rental) => {
+    const equipmentItem = equipmentItems.find(
+      (item) => item.equipmentId === rental.equipmentId,
+    );
+
+    return (
+      addressesMatch(accountAddress, rental.renterAddress) ||
+      (equipmentItem !== undefined &&
+        addressesMatch(accountAddress, equipmentItem.ownerAddress))
+    );
+  });
+}
+
 export function canAccountReserveEquipment(
   equipmentItem: EquipmentItem,
   accountAddress: string | undefined,

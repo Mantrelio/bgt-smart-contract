@@ -28,6 +28,7 @@ export function DepositAmountForm({
 
   function handleDepositAmountSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (areActionsDisabled) return;
 
     try {
       const depositAllocationWei = parseDepositAllocationWei(

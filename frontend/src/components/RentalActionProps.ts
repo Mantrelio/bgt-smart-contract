@@ -1,4 +1,7 @@
-import type { SubmitRentalTransaction } from "../hooks/useRentalTransaction.ts";
+import type {
+  RentalTransactionFeedback,
+  SubmitRentalTransaction,
+} from "../hooks/useRentalTransaction.ts";
 
 export interface RentalActionProps {
   accountAddress?: string;
@@ -6,4 +9,6 @@ export interface RentalActionProps {
   estimatedChainTimestampSeconds: bigint;
   areActionsDisabled: boolean;
   submitTransaction: SubmitRentalTransaction;
+  transactionFeedback?: RentalTransactionFeedback;
+  isTransactionPending: boolean;
 }

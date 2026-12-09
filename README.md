@@ -146,16 +146,18 @@ Atverkite terminale nurodytą adresą, paprastai `http://127.0.0.1:5173`. Vite i
 
 1. MetaMask pridėkite vietinį tinklą: pavadinimas „Hardhat Local“, RPC `http://127.0.0.1:8545`, grandinės ID `31337`, valiuta `ETH`. Pasirinkite šį tinklą.
 2. Iš veikiančio Hardhat mazgo terminalo importuokite paskyrų 0, 1 ir 2 privačius raktus kaip atskiras MetaMask paskyras. Jų adresus sutikrinkite su diegimo skripto išvestimi. Tai viešai žinomi bandomieji raktai; naudokite juos tik vietiniame tinkle.
-3. DApp paspauskite „Prisijungti prie MetaMask“ ir suteikite prieigą šioms paskyroms.
+3. DApp paspauskite „Prijungti piniginę“ ir suteikite prieigą šioms paskyroms.
 4. Pasirinkę nuomininko paskyrą rezervuokite „Camera“ už 0,11 ETH. Savininkas patvirtina rezervaciją; nuomininkas patvirtina įrangos gavimą, vėliau praneša apie grąžinimą.
 5. Savininkas patvirtina švarų grąžinimą arba įveda išskaitą, pvz., `0.04` ETH. Nuomininkas gali ją priimti arba užginčyti. Ginčo atveju arbitras įveda savininkui skiriamą užstato dalį, pvz., `0.02` ETH; likutis skiriamas nuomininkui.
 6. Savininkas ir nuomininkas savo paskyromis atskirai paspaudžia „Atsiimti lėšas“. Pavyzdyje savininkui priklauso 0,01 ETH mokestis ir 0,02 ETH užstato, nuomininkui – 0,08 ETH užstato. Tinklo transakcijų mokesčiai apskaitomi atskirai piniginėje.
 
 Paskyrą keiskite MetaMask; sąsaja atnaujina jos duomenis ir galimus veiksmus. Transakcijas patvirtinkite piniginėje. Sąsaja rodo laukimą, rezultatą arba klaidą ir po patvirtinimo atnaujina duomenis.
 
+Navigacijoje pasirinkite „Įranga“, „Nuomos ir istorija“ arba „Mano lėšos“. Įrangą galima filtruoti pagal prieinamumą ar savininką, o nuomas – pagal vykstančias ir istoriją. Nuomų sąraše ir istorijoje rodomos tik prijungtos paskyros nuomos, kuriose ji yra savininkė arba nuomininkė; arbitras mato visas nuomas. Vykstančių nuomų skaičiai atitinka šį sąrašą. Nuomos kortelėje rodomi būsena, dabartinis terminas ir kitas žingsnis; dalyvių adresai ir visi terminai išskleidžiami paspaudus „Dalyviai ir visi terminai“. Aktyvi paskyra, sutarties adresas ir bloko informacija pateikiami išskleidžiamoje ryšio informacijoje puslapio viršuje.
+
 ### Įrangos skelbimas ir kelios nuomos
 
-Skiltyje „Įranga“ užpildykite formą „Paskelbti įrangą“: aprašą, nuomos mokestį ir užstatą ETH bei trukmę sveikomis sekundėmis, pvz., `86400` (24 valandos). Sumos ir trukmė turi būti teigiamos. Patvirtinus transakciją atsiranda nauja kortelė; savininku tampa ją pateikusi paskyra. Mokestis ir užstatas šiame žingsnyje nepervedami. Arbitras įrangos skelbti negali.
+Skiltyje „Įranga“ paspauskite „Paskelbti įrangą“ ir užpildykite formą: aprašą, nuomos mokestį ir užstatą ETH bei trukmę sveikomis sekundėmis, pvz., `86400` (24 valandos). Sumos ir trukmė turi būti teigiamos. Patvirtinus transakciją atsiranda nauja kortelė; savininku tampa ją pateikusi paskyra. Mokestis ir užstatas šiame žingsnyje nepervedami. Arbitras įrangos skelbti negali.
 
 Kelių savininkų pavyzdžiui 0 paskyra gali paskelbti „Tripod“ (`0.02` ETH, `0.2` ETH, `86400` s), o papildomai į MetaMask importuota 3 paskyra – „Drill“ (`0.03` ETH, `0.3` ETH, `7200` s). 1 paskyra gali rezervuoti abu daiktus ir vykdyti nuomas atskirai; kiekvieną patvirtina jos savininkas. Užbaigus vieną nuomą kita lieka užimta ir jos užstatas neišmokamas. 3 paskyra šiame pavyzdyje yra antrojo daikto savininkė, todėl nebėra pašalinė jo nuomos atžvilgiu.
 
@@ -192,11 +194,19 @@ Naršyklėje su imituotu piniginės teikėju patikrinti pagrindinis scenarijus, 
 
 Su Chrome 159.0.8154.58 ir Playwright 1.65.2, naudojant tikrą atskirą vietinį Hardhat mazgą bei imituotą EIP-1193 teikėją, papildomai patikrinti skelbimai iš dviejų savininkų paskyrų, lygiagrečios nuomos, mokesčio atsiėmimas iki užstato paskirstymo, atšaukimas abiejose būsenose, pakartotinės rezervacijos su matoma istorija, švarūs grąžinimai, priimtos išskaitos, arbitražas ir visos penkios terminų eigos. Taip pat patikrintos skelbimo įvesties klaidos, piniginės atmetimas ir pakartojimas, dvigubo pateikimo blokavimas bei draudimas skelbti neprisijungus ar arbitro paskyra. Baigus nuomas ir atsiėmus visus likučius sutarties ETH balansas buvo nulinis; nepagautų naršyklės klaidų nebuvo.
 
-Skelbimo formos ir kelių savininkų įrangos vaizdai su imituotu piniginės teikėju: [1280 px ekranas](docs/custom-model-desktop.png), [390 px ekranas](docs/custom-model-mobile.png). Abu vaizdai patikrinti vizualiai; siaurame ekrane horizontalaus slinkimo nebuvo.
-
-Sąsajos vaizdai po ginčo išsprendimo ir lėšų atsiėmimo, naudojant imituotą piniginės teikėją: [1280 px ekranas](docs/local-dapp-desktop.png), [390 px ekranas](docs/local-dapp-mobile.png).
-
 **Rankinė MetaMask patikra dar neatlikta:** reikia patikrinti visą DApp eigą, paskyros pakeitimą ir transakcijos atšaukimą piniginėje.
+
+Atnaujintoje sąsajoje su tuo pačiu imituotos piniginės metodu patikrinti filtrai, navigacija, skelbimas, visa ginčo eiga ir abiejų dalyvių lėšų atsiėmimas, švarus grąžinimas, priimta išskaita, atšaukimas ir terminų veiksmai. Patikrinti 1280 ir 390 px išdėstymai bei išskleisti adresai 320 px ekrane; horizontalaus slinkimo ir nepagautų naršyklės klaidų nepastebėta. Tai automatinės naršyklės patikros, ne rankinė MetaMask patikra.
+
+Sąsajos vaizdai su imituotu piniginės teikėju:
+
+| Vaizdas | 1280 px | 390 px |
+| --- | --- | --- |
+| Įrangos katalogas | ![Įrangos katalogas kompiuteryje](docs/interface-equipment-desktop.png) | ![Įrangos katalogas telefone](docs/interface-equipment-mobile.png) |
+| Rezervacija | ![Rezervacija kompiuteryje](docs/interface-reservation-desktop.png) | ![Rezervacija telefone](docs/interface-reservation-mobile.png) |
+| Arbitro sprendimas | ![Arbitro sprendimas kompiuteryje](docs/interface-arbitration-desktop.png) | ![Arbitro sprendimas telefone](docs/interface-arbitration-mobile.png) |
+| Užstato paskirstymas | ![Užstato paskirstymas kompiuteryje](docs/interface-settlement-desktop.png) | ![Užstato paskirstymas telefone](docs/interface-settlement-mobile.png) |
+| Atsiimtinos lėšos | ![Atsiimtinos lėšos kompiuteryje](docs/interface-funds-desktop.png) | ![Atsiimtinos lėšos telefone](docs/interface-funds-mobile.png) |
 
 ## Techniniai šaltiniai
 

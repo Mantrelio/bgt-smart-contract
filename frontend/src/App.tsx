@@ -1,21 +1,32 @@
-import { EquipmentCard } from "./components/EquipmentCard.tsx";
-import { EquipmentListingForm } from "./components/EquipmentListingForm.tsx";
-import { WithdrawableFundsPanel } from "./components/WithdrawableFundsPanel.tsx";
-import { RentalCard } from "./components/RentalCard.tsx";
+import { useEffect, useState } from "react";
+import { ConnectionEmptyState } from "./components/ConnectionEmptyState.tsx";
+import { Sidebar } from "./components/layout/Sidebar.tsx";
+import { WorkspaceHeader } from "./components/layout/WorkspaceHeader.tsx";
+import { WorkspaceFooter } from "./components/layout/WorkspaceFooter.tsx";
 import { TransactionStatusPanel } from "./components/TransactionStatusPanel.tsx";
 import { WalletConnectionPanel } from "./components/WalletConnectionPanel.tsx";
+import { getCurrentPage } from "./constants/navigation.ts";
+import { RentalState } from "./constants/rental.ts";
 import { useEquipmentRentalData } from "./hooks/useEquipmentRentalData.ts";
 import { useRentalTransaction } from "./hooks/useRentalTransaction.ts";
 import { useWalletConnection } from "./hooks/useWalletConnection.ts";
+import { EquipmentPage } from "./pages/EquipmentPage.tsx";
+import { FundsPage } from "./pages/FundsPage.tsx";
+import { RentalsPage } from "./pages/RentalsPage.tsx";
+import { getRentalsForAccount } from "./utils/rentalRules.ts";
 
 export function App() {
+  const [currentHash, setCurrentHash] = useState(window.location.hash);
+  const currentPage = getCurrentPage(currentHash);
+  const [equipmentFilter, setEquipmentFilter] = useState("all");
+  const [rentalFilter, setRentalFilter] = useState("all");
+  const [isListingOpen, setIsListingOpen] = useState(false);
   const {
     walletConnection,
     walletProvider,
     walletSessionIdRef,
     connectWallet,
   } = useWalletConnection();
-
   const {
     walletRentalData,
     contractReadErrorMessage,
@@ -23,7 +34,6 @@ export function App() {
     estimatedChainTimestampSeconds,
     refreshRentalData,
   } = useEquipmentRentalData(walletConnection, walletSessionIdRef);
-
   const { isTransactionPending, transactionFeedback, submitTransaction } =
     useRentalTransaction({
       walletConnection,
@@ -33,118 +43,124 @@ export function App() {
       contractReadErrorMessage,
       onTransactionConfirmed: refreshRentalData,
     });
-
   const rentalSnapshot = walletRentalData?.rentalSnapshot;
-
   const areActionsDisabled =
     isTransactionPending ||
     !!contractReadErrorMessage ||
     !walletRentalData ||
     walletConnection.isConnecting;
-
   const rentalActionProps = {
     accountAddress: walletConnection.accountAddress,
     arbitratorAddress: rentalSnapshot?.arbitratorAddress ?? "",
     estimatedChainTimestampSeconds,
     areActionsDisabled,
     submitTransaction,
+    transactionFeedback,
+    isTransactionPending,
   };
+  const accountRentals = getRentalsForAccount(
+    rentalSnapshot?.rentals ?? [],
+    rentalSnapshot?.equipmentItems ?? [],
+    walletConnection.accountAddress,
+    rentalSnapshot?.arbitratorAddress ?? "",
+  );
+  const activeCount = accountRentals.filter(
+    (rental) => rental.state < RentalState.Completed,
+  ).length;
+
+  useEffect(() => {
+    const handleNavigation = () => {
+      if (window.location.hash === "#workspace") return;
+      setCurrentHash(window.location.hash);
+      // Linked rentals must remain visible even when the history filter was selected.
+      if (window.location.hash.startsWith("#rental-")) setRentalFilter("all");
+    };
+    window.addEventListener("hashchange", handleNavigation);
+    return () => window.removeEventListener("hashchange", handleNavigation);
+  }, []);
+
+  useEffect(() => {
+    if (currentHash.startsWith("#rental-")) {
+      document
+        .getElementById(currentHash.slice(1))
+        ?.scrollIntoView({ block: "start" });
+    }
+  }, [currentHash, !!rentalSnapshot]);
 
   return (
-    <main>
-      <header>
-        <p className="eyebrow">Vietinis Ethereum tinklas</p>
+    <div className="app-shell">
+      <a className="skip-link" href="#workspace">
+        Pereiti prie turinio
+      </a>
+      <Sidebar currentPage={currentPage} activeCount={activeCount} />
+      <div className="workspace">
+        <WorkspaceHeader
+          currentPage={currentPage}
+          walletConnection={walletConnection}
+          isWalletExtensionAvailable={!!walletProvider}
+          isTransactionPending={isTransactionPending}
+          connectWallet={connectWallet}
+        />
+        <main id="workspace" tabIndex={-1}>
+          <WalletConnectionPanel
+            walletConnection={walletConnection}
+            isWalletExtensionAvailable={!!walletProvider}
+            contractAddress={
+              walletRentalData?.deploymentConfiguration.contractAddress
+            }
+            rentalSnapshot={rentalSnapshot}
+            isTransactionPending={isTransactionPending}
+            isRefreshingRentalData={isRefreshingRentalData}
+            contractReadErrorMessage={contractReadErrorMessage}
+            connectWallet={connectWallet}
+            refreshRentalData={refreshRentalData}
+          />
 
-        <h1>Įrangos nuoma su užstatu</h1>
-
-        <p>
-          Rezervuokite įrangą, patvirtinkite perdavimą ir valdykite užstato
-          grąžinimą.
-        </p>
-
-        <nav aria-label="Puslapio skiltys">
-          <a href="#equipment">Įranga</a>
-          <a href="#rentals">Nuomos ir istorija</a>
-          <a href="#funds">Mano lėšos</a>
-        </nav>
-      </header>
-
-      <WalletConnectionPanel
-        walletConnection={walletConnection}
-        isWalletExtensionAvailable={!!walletProvider}
-        contractAddress={
-          walletRentalData?.deploymentConfiguration.contractAddress
-        }
-        rentalSnapshot={rentalSnapshot}
-        isTransactionPending={isTransactionPending}
-        isRefreshingRentalData={isRefreshingRentalData}
-        contractReadErrorMessage={contractReadErrorMessage}
-        connectWallet={connectWallet}
-        refreshRentalData={refreshRentalData}
-      />
-
+          {currentPage === "equipment" && (
+            <EquipmentPage
+              rentalSnapshot={rentalSnapshot}
+              accountRentals={accountRentals}
+              rentalActionProps={rentalActionProps}
+              walletSessionId={walletConnection.sessionId}
+              activeCount={activeCount}
+              equipmentFilter={equipmentFilter}
+              setEquipmentFilter={setEquipmentFilter}
+              isListingOpen={isListingOpen}
+              setIsListingOpen={setIsListingOpen}
+            />
+          )}
+          {currentPage === "rentals" && (
+            <RentalsPage
+              rentalSnapshot={rentalSnapshot}
+              rentals={accountRentals}
+              rentalActionProps={rentalActionProps}
+              walletSessionId={walletConnection.sessionId}
+              rentalFilter={rentalFilter}
+              setRentalFilter={setRentalFilter}
+            />
+          )}
+          {currentPage === "funds" && (
+            <FundsPage
+              rentalSnapshot={rentalSnapshot}
+              rentalActionProps={rentalActionProps}
+            />
+          )}
+          {!rentalSnapshot && (
+            <ConnectionEmptyState
+              walletConnection={walletConnection}
+              isWalletExtensionAvailable={!!walletProvider}
+              isRefreshingRentalData={isRefreshingRentalData}
+              contractReadErrorMessage={contractReadErrorMessage}
+              connectWallet={connectWallet}
+            />
+          )}
+          <WorkspaceFooter blockNumber={rentalSnapshot?.blockNumber} />
+        </main>
+      </div>
       <TransactionStatusPanel
         transactionFeedback={transactionFeedback}
         isTransactionPending={isTransactionPending}
       />
-
-      {rentalSnapshot && (
-        <>
-          <WithdrawableFundsPanel
-            accountAddress={walletConnection.accountAddress}
-            withdrawableBalanceWei={rentalSnapshot.withdrawableBalanceWei}
-            areActionsDisabled={areActionsDisabled}
-            submitTransaction={submitTransaction}
-          />
-
-          <section id="equipment">
-            <h2>Įranga</h2>
-
-            <EquipmentListingForm
-              key={walletConnection.sessionId}
-              {...rentalActionProps}
-            />
-
-            <div className="grid">
-              {rentalSnapshot.equipmentItems.map((equipmentItem) => (
-                <EquipmentCard
-                  key={equipmentItem.equipmentId.toString()}
-                  equipmentItem={equipmentItem}
-                  {...rentalActionProps}
-                />
-              ))}
-
-              {rentalSnapshot.equipmentItems.length === 0 && (
-                <p>
-                  Įrangos įrašų nėra. Prisijunkite ir paskelbkite savo įrangą.
-                </p>
-              )}
-            </div>
-          </section>
-
-          <section id="rentals">
-            <h2>Nuomos ir istorija</h2>
-
-            <div className="grid">
-              {[...rentalSnapshot.rentals].reverse().map((rental) => (
-                <RentalCard
-                  key={`${walletConnection.sessionId}-${rental.rentalId}`}
-                  rental={rental}
-                  equipmentItem={rentalSnapshot.equipmentItems.find(
-                    (equipmentItem) =>
-                      equipmentItem.equipmentId === rental.equipmentId,
-                  )!}
-                  {...rentalActionProps}
-                />
-              ))}
-
-              {rentalSnapshot.rentals.length === 0 && (
-                <p>Nuomų dar nėra. Pirmiausia rezervuokite laisvą įrangą.</p>
-              )}
-            </div>
-          </section>
-        </>
-      )}
-    </main>
+    </div>
   );
 }

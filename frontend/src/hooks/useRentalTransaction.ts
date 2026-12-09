@@ -37,6 +37,9 @@ export type SubmitRentalTransaction = (
 
 export interface RentalTransactionFeedback {
   walletSessionId: number;
+  contractAction: "addItem" | RentalContractAction;
+  equipmentId?: bigint;
+  rentalId?: bigint;
   message: string;
   transactionHash?: string;
   hasFailed?: boolean;
@@ -69,7 +72,9 @@ export function useRentalTransaction({
       ? transactionFeedback
       : undefined;
 
-  const submitTransaction: SubmitRentalTransaction = async (transactionRequest) => {
+  const submitTransaction: SubmitRentalTransaction = async (
+    transactionRequest,
+  ) => {
     const { contractAction } = transactionRequest;
     if (
       transactionInProgressRef.current ||
@@ -99,6 +104,15 @@ export function useRentalTransaction({
       if (isTransactionSessionCurrent()) {
         setTransactionFeedback({
           walletSessionId: transactionWalletSessionId,
+          contractAction,
+          equipmentId:
+            "equipmentId" in transactionRequest
+              ? transactionRequest.equipmentId
+              : undefined,
+          rentalId:
+            "rentalId" in transactionRequest
+              ? transactionRequest.rentalId
+              : undefined,
           message,
           transactionHash,
           hasFailed,
@@ -166,7 +180,8 @@ export function useRentalTransaction({
           terms.rentalDurationSeconds,
         );
       } else {
-        const { equipmentId, rentalId, depositAllocationWei } = transactionRequest;
+        const { equipmentId, rentalId, depositAllocationWei } =
+          transactionRequest;
         reservationPaymentWei = transactionRequest.reservationPaymentWei;
         if (contractAction === "reserve" && equipmentId !== undefined) {
           contractFunctionArguments.push(equipmentId);
@@ -200,7 +215,7 @@ export function useRentalTransaction({
       }
 
       reportTransactionStatus(
-        "Transakcija patvirtinta. Sutarties duomenys atnaujinami.",
+        `Transakcija patvirtinta. Atliktas veiksmas: „${rentalActionLabels[contractAction]}“.`,
         transactionReceipt.hash,
       );
 

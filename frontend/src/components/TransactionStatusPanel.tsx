@@ -1,21 +1,50 @@
+import { useState } from "react";
 import type { RentalTransactionFeedback } from "../hooks/useRentalTransaction.ts";
 
 interface TransactionStatusPanelProps {
   transactionFeedback?: RentalTransactionFeedback;
   isTransactionPending: boolean;
+  inline?: boolean;
 }
 
 export function TransactionStatusPanel({
   transactionFeedback,
   isTransactionPending,
+  inline = false,
 }: TransactionStatusPanelProps) {
+  const [dismissedFeedback, setDismissedFeedback] =
+    useState<RentalTransactionFeedback>();
+  if (!transactionFeedback && !isTransactionPending) return null;
+  if (
+    !inline &&
+    !isTransactionPending &&
+    transactionFeedback === dismissedFeedback
+  )
+    return null;
+
   return (
     <section
-      className={`feedback panel${transactionFeedback?.hasFailed ? " error" : ""}`}
-      aria-live="polite"
+      className={`feedback ${inline ? "inline-feedback" : "transaction-toast"}${transactionFeedback?.hasFailed ? " error" : ""}`}
+      aria-live={inline ? "off" : "polite"}
       aria-atomic="true"
       aria-label="Transakcijos rezultatas"
     >
+      {!inline && !isTransactionPending && (
+        <button
+          className="toast-dismiss"
+          aria-label="Uždaryti transakcijos pranešimą"
+          onClick={() => setDismissedFeedback(transactionFeedback)}
+        >
+          ×
+        </button>
+      )}
+      <strong>
+        {transactionFeedback?.hasFailed
+          ? "Veiksmas nepavyko"
+          : isTransactionPending
+            ? "Transakcija vykdoma"
+            : "Veiksmas atliktas"}
+      </strong>
       <p>
         {transactionFeedback?.message ??
           (isTransactionPending
@@ -23,10 +52,11 @@ export function TransactionStatusPanel({
             : "Pasirinkite veiksmą prie įrangos, nuomos arba savo lėšų.")}
       </p>
 
-      {transactionFeedback?.transactionHash && (
-        <p className="address">
-          Transakcijos identifikatorius: {transactionFeedback.transactionHash}
-        </p>
+      {!inline && transactionFeedback?.transactionHash && (
+        <details>
+          <summary>Transakcijos identifikatorius</summary>
+          <p className="address">{transactionFeedback.transactionHash}</p>
+        </details>
       )}
 
       {isTransactionPending && (
