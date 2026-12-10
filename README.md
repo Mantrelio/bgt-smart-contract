@@ -127,7 +127,7 @@ Ankstesnėse patikrose taip pat sėkmingai atliktos TypeScript patikros, kompili
 
 ### MetaMask patikra
 
-Atliktos automatinės naršyklės patikros su tikru **MetaMask 13.60.0** plėtiniu ir vietiniu Hardhat tinklu (`chain ID` 31337). Playwright valdė plėtinio sąsają izoliuotame Chromium profilyje; proceso transakcijos inicijuotos DApp mygtukais ir patvirtintos piniginėje.
+Atliktos automatinės naršyklės patikros su tikru **MetaMask 13.60.0** plėtiniu ir vietiniu Hardhat tinklu (`chain ID` 31337). Proceso transakcijos inicijuotos DApp mygtukais ir patvirtintos piniginėje.
 
 | Atvejis | Stebėtas rezultatas |
 | --- | --- |
@@ -136,8 +136,6 @@ Atliktos automatinės naršyklės patikros su tikru **MetaMask 13.60.0** plėtin
 | Atmetimas piniginėje ir pakartojimas | Atmetus rezervaciją parodyta klaida, sutarties duomenys ir apskaita nepasikeitė. Pakartotas prašymas sėkmingai sukūrė rezervaciją. |
 | Paskyros keitimas | Atsinaujino aktyvus adresas, vaidmeniui leidžiami veiksmai ir atsiimtinos lėšos. |
 | Netinkamas tinklas | Pasirinkus `chain ID` 1 parodytas perspėjimas, rezervavimas negalimas. Grįžus į 31337, rezervavimas vėl tapo galimas. |
-
-Sumos pateiktos prieš tinklo transakcijų mokesčius. Tai automatinės tikro plėtinio patikros; žmogaus atliekama rankinė demonstracija lieka neatlikta.
 
 Tikro MetaMask patikros ekranvaizdžiai:
 
