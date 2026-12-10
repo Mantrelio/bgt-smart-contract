@@ -89,36 +89,33 @@ Norėdami pradėti nuo pradinės būsenos, sustabdykite mazgą (`Ctrl+C`), pakar
 
 ## Sepolia testinis tinklas
 
-Sąsaja veikia vietoje ir gali naudoti sutartį **Sepolia** tinkle (grandinės ID **11155111**, testinis ETH). Vietinio Hardhat mazgo nereikia.
+Tinklas: **Sepolia**, `chain ID` **11155111**. Sutartis: [0xCdC6DB9e0b21BC193686B489fa0B5D0b61c41caF](https://sepolia.etherscan.io/address/0xCdC6DB9e0b21BC193686B489fa0B5D0b61c41caF). DApp veikia vietoje, be Hardhat mazgo.
 
-Įdiegta sutartis: [0xCdC6DB9e0b21BC193686B489fa0B5D0b61c41caF](https://sepolia.etherscan.io/address/0xCdC6DB9e0b21BC193686B489fa0B5D0b61c41caF).
+MetaMask pasirinkite Sepolia ir naudokite atskiras savininko, nuomininko bei arbitro paskyras su naujais raktais. Iš [dalytuvo](https://ethereum.org/developers/docs/networks/#sepolia) gaukite testinio ETH mokesčiams; nuomininkui dar reikia **0,0011 ETH** rezervacijai.
 
-MetaMask pasirinkite Sepolia ir paruoškite tris atskiras paskyras: savininką / diegėją, nuomininką ir arbitrą. Naudokite naujus raktus, ne viešus Hardhat raktus. Visoms paskyroms gaukite testinio ETH iš [dalytuvo](https://ethereum.org/developers/docs/networks/#sepolia) transakcijų mokesčiams; nuomininkui papildomai reikia **0,0011 ETH** rezervacijai.
+Esamai sutarčiai paleisti PowerShell aplinkoje:
 
-Nukopijuokite `.env.example` į `.env` (`Copy-Item .env.example .env` PowerShell aplinkoje). Įrašykite Sepolia RPC adresą, pavyzdžiui, iš Alchemy (`SEPOLIA_RPC_URL`), savininko privatų raktą su `0x` (`SEPOLIA_PRIVATE_KEY`) ir arbitro viešą adresą (`SEPOLIA_ARBITRATOR_ADDRESS`). Arbitras negali būti nulinis adresas ar sutapti su savininku. `.env` įkeliamas automatiškai ir Git ignoruojamas; privačių raktų nepublikuokite. Vietiniam režimui šių nustatymų nereikia.
+```powershell
+Copy-Item deployments/sepolia.json frontend/public/deployment.json
+npm run dev
+```
+
+Naujai sutarčiai nukopijuokite `.env.example` į `.env` ir nustatykite `SEPOLIA_RPC_URL`, savininko `SEPOLIA_PRIVATE_KEY` su `0x` bei `SEPOLIA_ARBITRATOR_ADDRESS` (nenulinį, kitą nei savininko). `.env` Git ignoruojamas; privačių raktų nepublikuokite.
 
 ```sh
 npm run deploy -- --network sepolia
 npm run dev
 ```
 
-`deploy` yra `package.json` trumpinys komandai `hardhat run scripts/deploy.ts`; `--network sepolia` parenka tinklą iš `hardhat.config.ts`. Skriptas išveda sutarties adresą ir transakcijų identifikatorius, išsaugo `{ chainId, contractAddress, abi }` į `deployments/sepolia.json` bei aktyvų `frontend/public/deployment.json`. Jei pradinės įrangos paskelbimas nepavyksta, ją galima pridėti per DApp.
-
-Pradinė `Camera`: mokestis **0,0001 ETH**, užstatas **0,001 ETH**, nuoma 24 valandos, atsakymo etapai po 1 valandą. DApp naudoja aktyvią konfigūraciją ir blokuoja sutarties veiksmus kitame tinkle. Po vietinio diegimo Sepolia konfigūraciją atkurkite komanda `Copy-Item deployments/sepolia.json frontend/public/deployment.json` ir perkraukite puslapį; naudodami `preview`, pakartokite `npm run build`. Pakartotinis diegimas sukuria naują sutartį.
+Diegimas sukuria naują sutartį, įrašo `{ chainId, contractAddress, abi }` į abu JSON failus ir paskelbia `Camera`: mokestis **0,0001 ETH**, užstatas **0,001 ETH**, nuoma 24 val., atsakymo etapai po 1 val. Jei paskelbimas nepavyksta, įrangą pridėkite per DApp. Pakeitę konfigūraciją perkraukite puslapį; su `preview` pakartokite `npm run build`.
 
 ### Demonstracijos rezultatai
 
-2026-12-10 per vietoje veikiančią DApp ir MetaMask atliktas pagrindinis scenarijus Sepolia tinkle: `Camera` (`itemId = 1`, `rentalId = 1`) rezervacija, perdavimas, grąžinimas, ginčas, arbitro sprendimas ir abiejų dalyvių lėšų atsiėmimas. Per Sepolia RPC patikrinti visi 10 pateiktų transakcijų kvitų: jų būsena sėkminga (`status = 1`), o lentelėje išvardyti įvykiai išsiųsti šios sutarties adresu. Kvituose įvykiai iškoduoti pagal sutarties ABI; Etherscan juos galima peržiūrėti skiltyje `Logs`. Kai kurių transakcijų išorinis gavėjas yra tarpinė sutartis, todėl sąveika patvirtinta pagal įvykius iš nuomos sutarties adreso.
-
-| Dalyvis pagrindinėje nuomoje | Viešas adresas |
-| --- | --- |
-| Savininkas | `0xDE7c622947B4bE44882142cD0DFFa0F08023Df7d` |
-| Nuomininkas | `0xe9Eff5006db4a272b7897Ce088C769feB0578C21` |
-| Arbitras | `0x0af108F7DF92F84B9286301d7e255D8DEEeBE71C` |
+2026-12-10 per DApp ir MetaMask atliktas visas `Camera` nuomos scenarijus (`itemId = 1`, `rentalId = 1`). Visi 10 kvitų sėkmingi (`status = 1`); sutarties įvykiai patikrinti per RPC ir matomi Etherscan `Logs`. Dalis transakcijų vykdyta per tarpinę sutartį, todėl sąveika nustatyta pagal nuomos sutarties įvykius.
 
 | Veiksmas | Patvirtintas įvykis ir rezultatas | Transakcija |
 | --- | --- | --- |
-| Papildomos įrangos paskelbimas | `ItemAdded`: „fotoparatas“, `itemId = 2`, mokestis 0,0001 ETH, užstatas 0,002 ETH. Tai atskiras įrašas nuo nuomotos `Camera`. | [Etherscan](https://sepolia.etherscan.io/tx/0xdb20937a0bc41aa8d7dfb3c5bcbabb25fcf53b3661148320be3172d1678dffe6) |
+| Papildomos įrangos paskelbimas | `ItemAdded`: „fotoparatas“, `itemId = 2` (atskira įranga). | [Etherscan](https://sepolia.etherscan.io/tx/0xdb20937a0bc41aa8d7dfb3c5bcbabb25fcf53b3661148320be3172d1678dffe6) |
 | `Camera` rezervacija | `ReservationCreated`: sumokėta 0,0011 ETH; `Reserved`. | [Etherscan](https://sepolia.etherscan.io/tx/0x42b34bf4d59f2b30ceac2082638a4c735175245dc9c3dfb97aa93af4dbabc8c2) |
 | Rezervacijos patvirtinimas | `ReservationAccepted`; `Accepted`. | [Etherscan](https://sepolia.etherscan.io/tx/0x96bb442c702118a736f6ff2a01b8db51b18c682994d20aa5d29521ef82a39e68) |
 | Įrangos gavimo patvirtinimas | `CollectionConfirmed`: savininkui priskirtas 0,0001 ETH mokestis; `Active`. | [Etherscan](https://sepolia.etherscan.io/tx/0x150e62d09858f7fb17d9d73790294d427de9e95335ff00626d8cb8d372c87f08) |
@@ -129,7 +126,7 @@ Pradinė `Camera`: mokestis **0,0001 ETH**, užstatas **0,001 ETH**, nuoma 24 va
 | Savininko lėšų atsiėmimas | `Withdrawal`: išmokėta 0,00015 ETH, įskaitant nuomos mokestį. | [Etherscan](https://sepolia.etherscan.io/tx/0x6bc7e8a9d92ddfa4008c3f9016a9faa34d3e782b0c60c8e804cb861ed23ac8c2) |
 | Nuomininko lėšų atsiėmimas | `Withdrawal`: išmokėta 0,00095 ETH. | [Etherscan](https://sepolia.etherscan.io/tx/0x8c9ed56245c2bc83b73eada8e396cf89953e8b759bbbec34c4c8fe2a37d63961) |
 
-Galutinė grandinės būsena patikrinta per `getRental(1)`, `getItem(1)` ir `withdrawalBalances()`: nuoma `Completed`, jos `escrow = 0`, įrangos `ongoingRentalId = 0`, abiejų dalyvių atsiimtini likučiai lygūs nuliui. Išmokų suma **0,00015 + 0,00095 = 0,0011 ETH** sutampa su rezervacijos mokėjimu. Tinklo transakcijų mokesčiai mokami atskirai. [Pradinis transakcijų nuorodų sąrašas](docs/transaction-links.txt).
+Galutinė būsena: `Completed`, `escrow = 0`, įranga laisva, abu likučiai atsiimti. Išmokėta **0,00015 + 0,00095 = 0,0011 ETH**, tiek, kiek sumokėta rezervuojant; tinklo mokesčiai atskiri. [Pradinis transakcijų sąrašas](docs/transaction-links.txt).
 
 ## GUI ir sutarties funkcijos
 
