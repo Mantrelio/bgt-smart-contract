@@ -1,0 +1,45 @@
+
+> bgt-smart-contract@0.1.0 test
+> hardhat test nodejs
+
+No contracts to compile
+
+Running node:test tests
+
+  1. Equipment and reservation
+    ✔ lists equipment and reserves it for exactly the fee plus deposit (115ms)
+    ✔ rejects empty descriptions, zero terms, and nonexistent item IDs (86ms)
+    ✔ rejects underpayment and overpayment without creating a rental
+    ✔ rejects owner and arbitrator reservations and a second reservation of occupied equipment
+    ✔ rejects outsider acceptance, collection before acceptance, repeated acceptance, and invalid rental IDs
+
+  2. Reservation cancellation
+    ✔ owner cancels a Reserved rental and allocates the full payment to the renter
+    ✔ renter cancels an Accepted rental and can withdraw the full refund
+    ✔ rejects outsider cancellation and cancellation after collection
+
+  3. Returns and agreed deductions
+    ✔ clean return allocates the whole deposit to the renter
+    ✔ accepted deduction divides the deposit without changing the rental fee
+    ✔ rejects invalid deductions and return or deduction actions by the wrong participant
+
+  4. Dispute and arbitration
+    ✔ completes disputed rental, allocates the deposit, and pays both participants once
+    ✔ rejects unauthorized arbitration, excess allocations, and repeated settlement
+
+  5. Deadline outcomes
+    ✔ unaccepted reservation expires with a full refund: rejects early finalization and finalizes exactly at the deadline
+    ✔ accepted but uncollected reservation expires with a full refund: rejects early finalization and finalizes exactly at the deadline
+    ✔ overdue rental allocates the whole deposit to the owner: rejects early finalization and finalizes exactly at the deadline
+    ✔ unreviewed return allocates the whole deposit to the renter: rejects early finalization and finalizes exactly at the deadline
+    ✔ unanswered deduction applies the proposed deposit split: rejects early finalization and finalizes exactly at the deadline
+
+  6. Withdrawals and repeated rentals
+    ✔ owner withdraws the fee before settlement while the deposit stays in escrow
+    ✔ rentals owned by different accounts keep their state and funds independent
+    ✔ a new booking preserves completed history and rejects stale rental actions
+
+
+  21 passing (2135ms)
+
+
