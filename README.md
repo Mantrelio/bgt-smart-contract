@@ -139,17 +139,33 @@ Atliktos automatinės naršyklės patikros su tikru **MetaMask 13.60.0** plėtin
 
 Tikro MetaMask patikros ekranvaizdžiai:
 
-| Rezervacijos patvirtinimas MetaMask | Užstato paskirstymas | Atmetimas piniginėje |
-| --- | --- | --- |
-| ![MetaMask rezervacijos patvirtinimo langas](docs/metamask-transaction-confirmation.png) | ![Užstato paskirstymas po arbitro sprendimo](docs/metamask-settlement-desktop.png) | ![DApp pranešimas atmetus transakciją piniginėje](docs/metamask-transaction-rejected.png) |
+**Rezervacijos patvirtinimas MetaMask**
+
+![MetaMask rezervacijos patvirtinimo langas](docs/metamask-transaction-confirmation.png)
+
+**Užstato paskirstymas**
+
+![Užstato paskirstymas po arbitro sprendimo](docs/metamask-settlement-desktop.png)
+
+**Atmetimas piniginėje**
+
+![DApp pranešimas atmetus transakciją piniginėje](docs/metamask-transaction-rejected.png)
 
 ## Sąsajos vaizdai
 
 Vaizdai užfiksuoti su imituotu piniginės teikėju.
 
-| Įrangos katalogas | Rezervacija | Arbitro sprendimas telefone |
-| --- | --- | --- |
-| ![Įrangos katalogas](docs/interface-equipment-desktop.png) | ![Rezervacija](docs/interface-reservation-desktop.png) | ![Arbitro sprendimas telefone](docs/interface-arbitration-mobile.png) |
+**Įrangos katalogas**
+
+![Įrangos katalogas](docs/interface-equipment-desktop.png)
+
+**Rezervacija**
+
+![Rezervacija](docs/interface-reservation-desktop.png)
+
+**Arbitro sprendimas telefone**
+
+![Arbitro sprendimas telefone](docs/interface-arbitration-mobile.png)
 
 ## Techniniai šaltiniai
 
