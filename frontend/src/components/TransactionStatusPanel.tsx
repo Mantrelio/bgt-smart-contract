@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { RentalTransactionFeedback } from "../hooks/useRentalTransaction.ts";
+import { getSupportedNetwork } from "../constants/networks.ts";
 
 interface TransactionStatusPanelProps {
   transactionFeedback?: RentalTransactionFeedback;
@@ -14,6 +15,7 @@ export function TransactionStatusPanel({
 }: TransactionStatusPanelProps) {
   const [dismissedFeedback, setDismissedFeedback] =
     useState<RentalTransactionFeedback>();
+  const explorerUrl = getSupportedNetwork(transactionFeedback?.chainId)?.explorerUrl;
   if (!transactionFeedback && !isTransactionPending) return null;
   if (
     !inline &&
@@ -56,6 +58,15 @@ export function TransactionStatusPanel({
         <details>
           <summary>Transakcijos identifikatorius</summary>
           <p className="address">{transactionFeedback.transactionHash}</p>
+          {explorerUrl && (
+            <a
+              href={`${explorerUrl}/tx/${transactionFeedback.transactionHash}`}
+              target="_blank"
+              rel="noreferrer"
+            >
+              Peržiūrėti Etherscan
+            </a>
+          )}
         </details>
       )}
 

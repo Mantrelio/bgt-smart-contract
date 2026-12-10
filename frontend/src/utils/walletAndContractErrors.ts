@@ -30,32 +30,40 @@ export function getWalletOrContractErrorMessage(error: unknown): string {
     reason?: string;
     shortMessage?: string;
     message?: string;
-    info?: { error?: { code?: number } };
+    error?: { code?: number; message?: string };
+    info?: { error?: { code?: number; message?: string } };
   } | null;
 
   const errorCode = walletOrContractError?.code;
+  const providerError = walletOrContractError?.info?.error ?? walletOrContractError?.error;
 
   if (
     errorCode === "ACTION_REJECTED" ||
     errorCode === 4001 ||
-    walletOrContractError?.info?.error?.code === 4001
+    providerError?.code === 4001
   ) {
     return "Veiksmą atmetėte piniginėje. Galite bandyti dar kartą.";
   }
 
-  if (errorCode === "INSUFFICIENT_FUNDS")
+  if (
+    errorCode === "INSUFFICIENT_FUNDS" ||
+    (errorCode === "UNKNOWN_ERROR" &&
+      /insufficient funds|insufficient balance/i.test(providerError?.message ?? ""))
+  )
     return "Piniginėje nepakanka ETH mokėjimui ir transakcijos mokesčiui.";
 
-  if (errorCode === 4100)
+  if (errorCode === 4100 || providerError?.code === 4100)
     return "Suteikite šiam puslapiui prieigą prie MetaMask paskyros.";
 
   if (
     errorCode === 4900 ||
     errorCode === 4901 ||
+    providerError?.code === 4900 ||
+    providerError?.code === 4901 ||
     errorCode === "NETWORK_ERROR" ||
     errorCode === "SERVER_ERROR"
   ) {
-    return "Nutrūko ryšys su tinklu. Patikrinkite MetaMask ir vietinį mazgą, tada atnaujinkite duomenis.";
+    return "Nutrūko ryšys su tinklu. Patikrinkite MetaMask ir tinklo RPC ryšį, tada atnaujinkite duomenis.";
   }
 
   const contractRevertReason = walletOrContractError?.reason ?? "";
@@ -72,9 +80,15 @@ export function getWalletOrContractErrorMessage(error: unknown): string {
   if (errorCode === "CALL_EXCEPTION")
     return `Sutartis atmetė veiksmą. ${contractRevertReason || "Atnaujinkite duomenis ir patikrinkite būseną bei terminą."}`;
 
+  if (errorCode === "UNKNOWN_ERROR") {
+    return providerError?.message
+      ? `Piniginės arba RPC klaida: ${providerError.message}`
+      : "Piniginė arba RPC atmetė užklausą, bet nepateikė klaidos priežasties. Patikrinkite pasirinktą paskyrą ir tinklo ryšį.";
+  }
+
   return (
     walletOrContractError?.shortMessage ??
     walletOrContractError?.message ??
-    "Nepavyko atlikti veiksmo. Patikrinkite piniginę ir vietinį mazgą."
+    "Nepavyko atlikti veiksmo. Patikrinkite piniginę ir tinklo ryšį."
   );
 }

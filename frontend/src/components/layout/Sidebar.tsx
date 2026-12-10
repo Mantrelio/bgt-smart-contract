@@ -1,13 +1,16 @@
 import { pages } from "../../constants/navigation.ts";
 import type { PageId } from "../../constants/navigation.ts";
 import { Icon } from "../Icon.tsx";
+import { getSupportedNetwork } from "../../constants/networks.ts";
 
 interface SidebarProps {
   currentPage: PageId;
   activeCount: number;
+  chainId?: number;
 }
 
-export function Sidebar({ currentPage, activeCount }: SidebarProps) {
+export function Sidebar({ currentPage, activeCount, chainId }: SidebarProps) {
+  const network = getSupportedNetwork(chainId);
   return (
     <aside className="sidebar">
       <a
@@ -49,8 +52,10 @@ export function Sidebar({ currentPage, activeCount }: SidebarProps) {
         <span>Nuomos mokėjimus ir užstatą valdo išmanioji sutartis.</span>
       </div>
       <div className="sidebar-footer">
-        <span className="network-dot" /> Vietinis Ethereum tinklas
-        <span className="network-id">Hardhat · 31337</span>
+        <span className="network-dot" /> Ethereum tinklas
+        <span className="network-id">
+          {network ? `${network.name} · ${chainId}` : "Konfigūracija neįkelta"}
+        </span>
       </div>
     </aside>
   );

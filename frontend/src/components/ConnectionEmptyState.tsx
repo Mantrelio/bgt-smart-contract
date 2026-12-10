@@ -27,7 +27,7 @@ export function ConnectionEmptyState({
       <p>
         {contractReadErrorMessage
           ? "Nepavyko įkelti sutarties duomenų. Patikrinkite ryšio informaciją aukščiau ir bandykite dar kartą."
-          : "Įrangos ir nuomų duomenims reikalinga MetaMask piniginė vietiniame Hardhat tinkle."}
+          : "Įrangos ir nuomų duomenims reikalinga MetaMask piniginė sutarties konfigūracijoje nurodytame tinkle."}
       </p>
       {isWalletExtensionAvailable && !walletConnection.accountAddress && (
         <button

@@ -1,13 +1,16 @@
-import type { EquipmentRentalSnapshot } from "../lib/equipmentRentalContract.ts";
+import type {
+  ContractDeploymentConfiguration,
+  EquipmentRentalSnapshot,
+} from "../lib/equipmentRentalContract.ts";
 import { formatUnixTimestampAsDateTime } from "../utils/etherAndDateFormatting.ts";
-import { LOCAL_HARDHAT_CHAIN_ID } from "../constants/rental.ts";
+import { getSupportedNetwork, isDeploymentNetwork } from "../constants/networks.ts";
 import type { WalletConnectionState } from "../hooks/useWalletConnection.ts";
 import { Icon } from "./Icon.tsx";
 
 interface WalletConnectionPanelProps {
   walletConnection: WalletConnectionState;
   isWalletExtensionAvailable: boolean;
-  contractAddress?: string;
+  deploymentConfiguration?: ContractDeploymentConfiguration;
   rentalSnapshot?: EquipmentRentalSnapshot;
   isTransactionPending: boolean;
   isRefreshingRentalData: boolean;
@@ -19,7 +22,7 @@ interface WalletConnectionPanelProps {
 export function WalletConnectionPanel({
   walletConnection,
   isWalletExtensionAvailable,
-  contractAddress,
+  deploymentConfiguration,
   rentalSnapshot,
   isTransactionPending,
   isRefreshingRentalData,
@@ -27,7 +30,12 @@ export function WalletConnectionPanel({
   connectWallet,
   refreshRentalData,
 }: WalletConnectionPanelProps) {
-  const isCorrectNetwork = walletConnection.chainId === LOCAL_HARDHAT_CHAIN_ID;
+  const expectedNetwork = getSupportedNetwork(deploymentConfiguration?.chainId);
+  const walletNetwork = getSupportedNetwork(walletConnection.chainId);
+  const isCorrectNetwork = isDeploymentNetwork(
+    walletConnection.chainId,
+    deploymentConfiguration?.chainId,
+  );
 
   return (
     <div className="connection-panel">
@@ -38,7 +46,7 @@ export function WalletConnectionPanel({
               className={`network-dot ${isCorrectNetwork ? "connected" : ""}`}
             />
             {isCorrectNetwork
-              ? "Hardhat vietinis tinklas"
+              ? `${expectedNetwork!.name} tinklas`
               : "Piniginė ir ryšys"}
             <span className="connection-caption">Ryšio informacija</span>
           </summary>
@@ -51,13 +59,30 @@ export function WalletConnectionPanel({
               </dd>
               <dt>Tinklas</dt>
               <dd>
-                {isCorrectNetwork
-                  ? "Hardhat vietinis (31337)"
+                {walletNetwork
+                  ? `${walletNetwork.name} (${walletConnection.chainId})`
                   : (walletConnection.chainId?.toString() ?? "Nenustatytas")}
+              </dd>
+              <dt>Sutarties tinklas</dt>
+              <dd>
+                {expectedNetwork
+                  ? `${expectedNetwork.name} (${deploymentConfiguration!.chainId})`
+                  : "Konfigūracija neįkelta"}
               </dd>
               <dt>Sutartis</dt>
               <dd className="address">
-                {contractAddress ?? "Dar nepatikrinta"}
+                {deploymentConfiguration?.contractAddress ?? "Dar nepatikrinta"}
+                {expectedNetwork?.explorerUrl && deploymentConfiguration && (
+                  <p>
+                    <a
+                      href={`${expectedNetwork.explorerUrl}/address/${deploymentConfiguration.contractAddress}`}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      Peržiūrėti Etherscan
+                    </a>
+                  </p>
+                )}
               </dd>
             </dl>
             {isWalletExtensionAvailable && (
@@ -86,7 +111,7 @@ export function WalletConnectionPanel({
           disabled={
             isRefreshingRentalData ||
             walletConnection.isConnecting ||
-            !walletConnection.blockchainProvider
+            (!!deploymentConfiguration && !walletConnection.blockchainProvider)
           }
           onClick={refreshRentalData}
         >
@@ -104,12 +129,23 @@ export function WalletConnectionPanel({
         </p>
       )}
       {!isCorrectNetwork &&
+        walletConnection.chainId !== undefined &&
+        !!expectedNetwork &&
         isWalletExtensionAvailable &&
         !walletConnection.isConnecting && (
           <p className="error" role="alert">
-            Pasirinkite MetaMask vietinį tinklą: RPC http://127.0.0.1:8545,
-            grandinės ID 31337, valiuta ETH. Kitame tinkle transakcijos
-            neleidžiamos.
+            Pasirinkite MetaMask tinklą „{expectedNetwork.name}“ (grandinės ID{" "}
+            {deploymentConfiguration!.chainId}). Piniginė šiam puslapiui praneša
+            tinklo ID {walletConnection.chainId.toString()}. Kitame tinkle
+            transakcijos neleidžiamos.
+          </p>
+        )}
+      {walletConnection.chainId === undefined &&
+        isWalletExtensionAvailable &&
+        !walletConnection.isConnecting &&
+        !walletConnection.connectionErrorMessage && (
+          <p className="error" role="alert">
+            Nepavyko nustatyti MetaMask tinklo. Atkurkite piniginės ryšį.
           </p>
         )}
       {walletConnection.connectionErrorMessage && (
@@ -121,17 +157,9 @@ export function WalletConnectionPanel({
         <div className="error" role="alert">
           <p>{contractReadErrorMessage}</p>
           <p>
-            Paleiskite vietinį mazgą ir įdiekite sutartį, tada atnaujinkite
+            Patikrinkite tinklo ryšį ir sutarties konfigūraciją, tada atnaujinkite
             duomenis.
           </p>
-          <details>
-            <summary>Vietinio paleidimo komandos</summary>
-            <p>
-              <code>npm run node</code>, kitame terminale{" "}
-              <code>npm run deploy -- --network localhost</code>. Tai sukuria{" "}
-              <code>frontend/public/deployment.json</code>.
-            </p>
-          </details>
         </div>
       )}
     </div>

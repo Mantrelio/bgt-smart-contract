@@ -1,5 +1,3 @@
-export const LOCAL_HARDHAT_CHAIN_ID = 31337n;
-
 export const RentalState = {
   Reserved: 0,
   Accepted: 1,

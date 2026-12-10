@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { BrowserProvider, getAddress } from "ethers";
 import type { Eip1193Provider } from "ethers";
 import { getWalletOrContractErrorMessage } from "../utils/walletAndContractErrors.ts";
-import { LOCAL_HARDHAT_CHAIN_ID } from "../constants/rental.ts";
+import { isDeploymentNetwork } from "../constants/networks.ts";
+import type { ContractDeploymentConfiguration } from "../lib/equipmentRentalContract.ts";
 
 export interface BrowserWalletProvider extends Eip1193Provider {
   on(event: string, listener: (...args: unknown[]) => void): void;
@@ -23,10 +24,13 @@ export interface WalletConnectionState {
   connectionErrorMessage?: string;
 }
 
-export function useWalletConnection() {
+export function useWalletConnection(
+  deploymentConfiguration?: ContractDeploymentConfiguration,
+) {
   const walletProvider = window.ethereum;
   const walletSessionIdRef = useRef(0);
   const blockchainProviderRef = useRef<BrowserProvider | undefined>(undefined);
+  const isWalletRequestPendingRef = useRef(false);
   const [walletConnection, setWalletConnection] =
     useState<WalletConnectionState>({
       sessionId: 0,
@@ -43,9 +47,7 @@ export function useWalletConnection() {
     return nextWalletSessionId;
   }
 
-  async function synchronizeWalletConnection(
-    shouldRequestAccountAccess = false,
-  ) {
+  async function synchronizeWalletConnection() {
     if (!walletProvider) {
       return;
     }
@@ -54,9 +56,7 @@ export function useWalletConnection() {
 
     try {
       const authorizedAccountAddresses = (await walletProvider.request({
-        method: shouldRequestAccountAccess
-          ? "eth_requestAccounts"
-          : "eth_accounts",
+        method: "eth_accounts",
       })) as string[];
       const chainId = BigInt(
         (await walletProvider.request({ method: "eth_chainId" })) as string,
@@ -67,7 +67,7 @@ export function useWalletConnection() {
       }
 
       const blockchainProvider =
-        chainId === LOCAL_HARDHAT_CHAIN_ID
+        isDeploymentNetwork(chainId, deploymentConfiguration?.chainId)
           ? new BrowserProvider(walletProvider, undefined, { cacheTimeout: -1 })
           : undefined;
 
@@ -93,6 +93,42 @@ export function useWalletConnection() {
           connectionErrorMessage: getWalletOrContractErrorMessage(error),
         });
       }
+    }
+  }
+
+  async function connectWallet() {
+    if (!walletProvider || isWalletRequestPendingRef.current) return;
+    isWalletRequestPendingRef.current = true;
+    setWalletConnection((previous) => ({
+      ...previous,
+      isConnecting: true,
+      connectionErrorMessage: undefined,
+    }));
+
+    try {
+      await walletProvider.request({ method: "eth_requestAccounts" });
+      const chainId = BigInt(
+        (await walletProvider.request({ method: "eth_chainId" })) as string,
+      );
+      if (
+        deploymentConfiguration &&
+        !isDeploymentNetwork(chainId, deploymentConfiguration.chainId)
+      ) {
+        await walletProvider.request({
+          method: "wallet_switchEthereumChain",
+          params: [{ chainId: `0x${deploymentConfiguration.chainId.toString(16)}` }],
+        });
+      }
+      // Re-read the wallet after permission and chainChanged events have settled.
+      await synchronizeWalletConnection();
+    } catch (error) {
+      setWalletConnection((previous) => ({
+        ...previous,
+        isConnecting: false,
+        connectionErrorMessage: getWalletOrContractErrorMessage(error),
+      }));
+    } finally {
+      isWalletRequestPendingRef.current = false;
     }
   }
 
@@ -135,12 +171,12 @@ export function useWalletConnection() {
       walletProvider.removeListener("connect", handleWalletConnectionChange);
       walletProvider.removeListener("disconnect", handleWalletDisconnect);
     };
-  }, [walletProvider]);
+  }, [walletProvider, deploymentConfiguration?.chainId]);
 
   return {
     walletConnection,
     walletProvider,
     walletSessionIdRef,
-    connectWallet: () => synchronizeWalletConnection(true),
+    connectWallet,
   };
 }

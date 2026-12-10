@@ -1,9 +1,7 @@
 import { Contract, Interface, ZeroAddress, getAddress } from "ethers";
 import type { BrowserProvider, InterfaceAbi } from "ethers";
-import {
-  LOCAL_HARDHAT_CHAIN_ID,
-  rentalActionLabels,
-} from "../constants/rental.ts";
+import { rentalActionLabels } from "../constants/rental.ts";
+import { getSupportedNetwork, isDeploymentNetwork } from "../constants/networks.ts";
 import type { EquipmentItem, Rental } from "../types/rental.ts";
 
 export interface ContractDeploymentConfiguration {
@@ -29,12 +27,13 @@ export function validateContractDeployment(
 
   if (
     !deploymentConfiguration ||
-    deploymentConfiguration.chainId !== Number(LOCAL_HARDHAT_CHAIN_ID) ||
+    typeof deploymentConfiguration.chainId !== "number" ||
+    !getSupportedNetwork(deploymentConfiguration.chainId) ||
     typeof deploymentConfiguration.contractAddress !== "string" ||
     !Array.isArray(deploymentConfiguration.abi)
   ) {
     throw new Error(
-      "Neteisingas deployment.json: reikia chainId 31337, contractAddress ir ABI.",
+      "Neteisingas deployment.json: reikia chainId 31337 arba 11155111, contractAddress ir ABI.",
     );
   }
 
@@ -78,7 +77,7 @@ export async function loadContractDeployment(): Promise<ContractDeploymentConfig
   } catch (error) {
     if (error instanceof SyntaxError)
       throw new Error(
-        "Nerastas deployment.json. Įdiekite sutartį vietiniame tinkle.",
+        "Nerastas deployment.json. Paruoškite pasirinkto tinklo sutarties konfigūraciją.",
       );
 
     throw error;
@@ -90,6 +89,10 @@ export async function readEquipmentRentalSnapshot(
   deploymentConfiguration: ContractDeploymentConfiguration,
   accountAddress?: string,
 ): Promise<EquipmentRentalSnapshot> {
+  const { chainId } = await blockchainProvider.getNetwork();
+  if (!isDeploymentNetwork(chainId, deploymentConfiguration.chainId)) {
+    throw new Error("Pasirinkite sutarties konfigūracijoje nurodytą MetaMask tinklą.");
+  }
   const latestBlock = await blockchainProvider.getBlock("latest");
 
   if (!latestBlock) throw new Error("Nepavyko gauti naujausio bloko.");
@@ -102,7 +105,7 @@ export async function readEquipmentRentalSnapshot(
 
   if (contractBytecode === "0x") {
     throw new Error(
-      "Šiuo adresu sutarties nėra. Paleiskite mazgą, iš naujo įdiekite sutartį ir atnaujinkite puslapį.",
+      "Šiuo adresu sutarties nėra. Patikrinkite tinklą ir sutarties konfigūraciją.",
     );
   }
 

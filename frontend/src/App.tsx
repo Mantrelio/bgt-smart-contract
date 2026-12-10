@@ -10,12 +10,15 @@ import { RentalState } from "./constants/rental.ts";
 import { useEquipmentRentalData } from "./hooks/useEquipmentRentalData.ts";
 import { useRentalTransaction } from "./hooks/useRentalTransaction.ts";
 import { useWalletConnection } from "./hooks/useWalletConnection.ts";
+import { useContractDeployment } from "./hooks/useContractDeployment.ts";
 import { EquipmentPage } from "./pages/EquipmentPage.tsx";
 import { FundsPage } from "./pages/FundsPage.tsx";
 import { RentalsPage } from "./pages/RentalsPage.tsx";
 import { getRentalsForAccount } from "./utils/rentalRules.ts";
 
 export function App() {
+  const { deploymentConfiguration, deploymentErrorMessage, reloadDeployment } =
+    useContractDeployment();
   const [currentHash, setCurrentHash] = useState(window.location.hash);
   const currentPage = getCurrentPage(currentHash);
   const [equipmentFilter, setEquipmentFilter] = useState("all");
@@ -26,14 +29,22 @@ export function App() {
     walletProvider,
     walletSessionIdRef,
     connectWallet,
-  } = useWalletConnection();
+  } = useWalletConnection(deploymentConfiguration);
   const {
     walletRentalData,
-    contractReadErrorMessage,
+    contractReadErrorMessage: rentalReadErrorMessage,
     isRefreshingRentalData,
     estimatedChainTimestampSeconds,
-    refreshRentalData,
-  } = useEquipmentRentalData(walletConnection, walletSessionIdRef);
+    refreshRentalData: refreshSnapshot,
+  } = useEquipmentRentalData(
+    walletConnection,
+    walletSessionIdRef,
+    deploymentConfiguration,
+  );
+  const contractReadErrorMessage = deploymentErrorMessage || rentalReadErrorMessage;
+  const refreshRentalData = deploymentConfiguration
+    ? refreshSnapshot
+    : reloadDeployment;
   const { isTransactionPending, transactionFeedback, submitTransaction } =
     useRentalTransaction({
       walletConnection,
@@ -92,7 +103,11 @@ export function App() {
       <a className="skip-link" href="#workspace">
         Pereiti prie turinio
       </a>
-      <Sidebar currentPage={currentPage} activeCount={activeCount} />
+      <Sidebar
+        currentPage={currentPage}
+        activeCount={activeCount}
+        chainId={deploymentConfiguration?.chainId}
+      />
       <div className="workspace">
         <WorkspaceHeader
           currentPage={currentPage}
@@ -105,9 +120,7 @@ export function App() {
           <WalletConnectionPanel
             walletConnection={walletConnection}
             isWalletExtensionAvailable={!!walletProvider}
-            contractAddress={
-              walletRentalData?.deploymentConfiguration.contractAddress
-            }
+            deploymentConfiguration={deploymentConfiguration}
             rentalSnapshot={rentalSnapshot}
             isTransactionPending={isTransactionPending}
             isRefreshingRentalData={isRefreshingRentalData}

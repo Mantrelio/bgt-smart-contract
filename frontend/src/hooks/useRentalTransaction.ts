@@ -3,10 +3,8 @@ import type { RefObject } from "react";
 import { Contract } from "ethers";
 import type { TransactionResponse } from "ethers";
 import { getWalletOrContractErrorMessage } from "../utils/walletAndContractErrors.ts";
-import {
-  LOCAL_HARDHAT_CHAIN_ID,
-  rentalActionLabels,
-} from "../constants/rental.ts";
+import { rentalActionLabels } from "../constants/rental.ts";
+import { isDeploymentNetwork } from "../constants/networks.ts";
 import { addressesMatch } from "../utils/rentalRules.ts";
 import type {
   EquipmentListingTerms,
@@ -36,6 +34,7 @@ export type SubmitRentalTransaction = (
 ) => Promise<void>;
 
 export interface RentalTransactionFeedback {
+  chainId: number;
   walletSessionId: number;
   contractAction: "addItem" | RentalContractAction;
   equipmentId?: bigint;
@@ -103,6 +102,7 @@ export function useRentalTransaction({
     ) => {
       if (isTransactionSessionCurrent()) {
         setTransactionFeedback({
+          chainId: deploymentConfiguration.chainId,
           walletSessionId: transactionWalletSessionId,
           contractAction,
           equipmentId:
@@ -136,7 +136,10 @@ export function useRentalTransaction({
       ]);
 
       if (
-        BigInt(walletChainId as string) !== LOCAL_HARDHAT_CHAIN_ID ||
+        !isDeploymentNetwork(
+          BigInt(walletChainId as string),
+          deploymentConfiguration.chainId,
+        ) ||
         !addressesMatch(authorizedAccountAddresses[0], senderAddress) ||
         !isTransactionSessionCurrent()
       ) {

@@ -1,9 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
-import {
-  loadContractDeployment,
-  readEquipmentRentalSnapshot,
-} from "../lib/equipmentRentalContract.ts";
+import { readEquipmentRentalSnapshot } from "../lib/equipmentRentalContract.ts";
 import type {
   ContractDeploymentConfiguration,
   EquipmentRentalSnapshot,
@@ -28,6 +25,7 @@ interface BlockTimeReference {
 export function useEquipmentRentalData(
   walletConnection: WalletConnectionState,
   walletSessionIdRef: RefObject<number>,
+  deploymentConfiguration?: ContractDeploymentConfiguration,
 ) {
   const [loadedRentalData, setLoadedRentalData] = useState<WalletRentalData>();
   const [contractReadErrorMessage, setContractReadErrorMessage] = useState("");
@@ -41,7 +39,8 @@ export function useEquipmentRentalData(
   );
 
   const currentWalletRentalData =
-    loadedRentalData?.walletSessionId === walletConnection.sessionId
+    loadedRentalData?.walletSessionId === walletConnection.sessionId &&
+    loadedRentalData?.deploymentConfiguration === deploymentConfiguration
       ? loadedRentalData
       : undefined;
   const refreshRentalData = () =>
@@ -64,7 +63,7 @@ export function useEquipmentRentalData(
     setLoadedRentalData(undefined);
     setContractReadErrorMessage("");
 
-    if (!blockchainProvider) {
+    if (!blockchainProvider || !deploymentConfiguration) {
       setIsRefreshingRentalData(false);
 
       return;
@@ -80,10 +79,9 @@ export function useEquipmentRentalData(
       setIsRefreshingRentalData(true);
 
       try {
-        const deploymentConfiguration = await loadContractDeployment();
         const rentalSnapshot = await readEquipmentRentalSnapshot(
           blockchainProvider!,
-          deploymentConfiguration,
+          deploymentConfiguration!,
           walletConnection.accountAddress,
         );
 
@@ -112,7 +110,7 @@ export function useEquipmentRentalData(
 
         setLoadedRentalData({
           walletSessionId: walletConnection.sessionId,
-          deploymentConfiguration,
+          deploymentConfiguration: deploymentConfiguration!,
           rentalSnapshot,
           blockObservedAtMilliseconds:
             blockTimeReferenceRef.current!.blockObservedAtMilliseconds,
@@ -150,7 +148,7 @@ export function useEquipmentRentalData(
       window.clearInterval(snapshotRefreshIntervalId);
       void blockchainProvider.off("block", handleNewBlock).catch(() => {});
     };
-  }, [walletConnection, walletSessionIdRef, refreshRequestCount]);
+  }, [walletConnection, walletSessionIdRef, refreshRequestCount, deploymentConfiguration]);
 
   const elapsedSeconds = currentWalletRentalData
     ? Math.max(
