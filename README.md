@@ -106,7 +106,7 @@ Nuomos veiksmai gauna `rentalId`, rezervacija – `itemId`; sutarties sumos nuro
 
 ## Testavimo rezultatai
 
-Su Node.js **24.23.0** paleista `npm test`: **21 testas sėkmingas**, nesėkmingų nėra, komandos išėjimo kodas `0`. Testai vykdomi vietiniame Hardhat tinkle.
+Su Node.js **24.23.0** ir npm **11.6.2** paleista `npm test`: **31 testas sėkmingas**, nesėkmingų nėra, komandos išėjimo kodas `0`. Testai vykdomi vietiniame Hardhat tinkle. Toliau nurodytas pradinis 21 testo rinkinys; papildomų 10 testų rezultatai pateikti DI peržiūros palyginime.
 
 | Testų grupė | Kiekis | Kas tikrinama |
 | --- | --- | --- |
@@ -119,11 +119,24 @@ Su Node.js **24.23.0** paleista `npm test`: **21 testas sėkmingas**, nesėkming
 
 Atmetimo patikrose lyginama sutarties būsena ir lėšų apskaita. Terminų testuose tikrinamas elgesys prieš terminą ir tiksliai ties juo, valdant vietinio tinklo blokų laiką.
 
-Toliau pateiktas nepakeistos CLI išvesties vaizdas; [visa tekstinė išvestis](docs/contract-tests.txt).
-
+Toliau pateiktas ankstesnės 21 testo CLI išvesties vaizdas; [ankstesnė tekstinė išvestis](docs/contract-tests.txt).
 ![CLI išvestis: 21 sutarties testas sėkmingas](docs/contract-tests.png)
 
-Ankstesnėse patikrose taip pat sėkmingai atliktos TypeScript patikros, kompiliacija ir sąsajos kūrimas.
+TypeScript patikros, kompiliacija ir sąsajos kūrimas taip pat sėkmingi, visų komandų išėjimo kodas `0`.
+
+### DI peržiūra ir palyginimas
+
+Per `v0.3` peržiūrą patikrintos sutarties teisės bei lėšų apskaita ir testų aprėptis. Pridėta 10 testų: netinkami konstruktoriaus argumentai, arbitro draudimas skelbti įrangą, terminų užbaigimo teisės bei būsenos, nesėkmingas ETH atsiėmimas su pakartojimu ir kraštiniai arbitro užstato paskirstymai.
+
+| Tie patys bandymai ir pradinės sąlygos | Išsaugota v0.2 | v0.3 kandidatas |
+| --- | --- | --- |
+| Pradiniai testai | 21/21 | 21/21 |
+| Nauji peržiūros testai | 10/10 | 10/10 |
+| Visas rinkinys | 31/31 | 31/31 |
+
+Pagerėjo testų aprėptis. Sutarties klaidos nenustatytos, todėl `EquipmentRental`, ABI ir DApp nepakeisti; sutarties elgesio pagerėjimas neteigiamas.
+
+Automatinio ginčo užbaigimo atsisakyta, nes jie keistų verslo taisykles. Papildomų terminų ribų testų atsisakyta, nes šiuos atvejus jau tikrina esami testai.
 
 ### MetaMask patikra
 
@@ -170,3 +183,7 @@ Vaizdai užfiksuoti su imituotu piniginės teikėju.
 ## Techniniai šaltiniai
 
 Piniginės užklausos ir įvykiai remiasi [EIP-1193 specifikacija](https://github.com/ethereum/EIPs/blob/master/EIPS/eip-1193.md), sąveika su sutartimi – [ethers v6 dokumentacija](https://docs.ethers.org/v6/single-page/).
+
+## DI pagalba
+
+Codex su GPT-6.1-Sol modeliu naudotas kaip pagalbinis įrankis atliekant pradinį projekto paruošimą, rengiant ir redaguojant `README.md` dokumentaciją, pertvarkant DApp naudotojo sąsają ir rašant automatinius testus. DI pagalba naudotasi ir iki `v0.3` peržiūros.
