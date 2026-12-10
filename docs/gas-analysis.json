@@ -1,0 +1,93 @@
+{
+  "network": "sepolia",
+  "chainId": 11155111,
+  "contractAddress": "0xCdC6DB9e0b21BC193686B489fa0B5D0b61c41caF",
+  "sourceRevision": "23a9d84187c3fa359d96c7f8dcf2352bfb9c4ee0",
+  "compiler": "0.8.28",
+  "runtimeMatchesArtifactExceptImmutables": true,
+  "measurement": "Whole transaction receipt, including intermediary execution where present",
+  "transactions": [
+    {
+      "function": "reserve",
+      "hash": "0x42b34bf4d59f2b30ceac2082638a4c735175245dc9c3dfb97aa93af4dbabc8c2",
+      "blockNumber": 12307669,
+      "blockHash": "0x8c21bd144eadd7b276e3822342aebc49ae0b5fe198cfd6fcb52b9ca76ba7bb80",
+      "status": 1,
+      "to": "0xCdC6DB9e0b21BC193686B489fa0B5D0b61c41caF",
+      "intermediary": false,
+      "gasUsed": "710718",
+      "effectiveGasPrice": "1500181387",
+      "feeWei": "1066205915005866",
+      "feeEth": "0.001066205915005866",
+      "outerValueWei": "1100000000000000",
+      "event": "ReservationCreated",
+      "eventArguments": {
+        "itemId": "1",
+        "rentalId": "1",
+        "owner": "0xDE7c622947B4bE44882142cD0DFFa0F08023Df7d",
+        "renter": "0xe9Eff5006db4a272b7897Ce088C769feB0578C21",
+        "payment": "1100000000000000",
+        "acceptanceDeadline": "1796892960"
+      }
+    },
+    {
+      "function": "acceptReservation",
+      "hash": "0x96bb442c702118a736f6ff2a01b8db51b18c682994d20aa5d29521ef82a39e68",
+      "blockNumber": 12307680,
+      "blockHash": "0x3288ce3fa28bb588409968ca890d7bc5c80b5de98e941649ffe0f49f788bd25f",
+      "status": 1,
+      "to": "0xdb9B1e94B5b69Df7e401DDbedE43491141047dB3",
+      "intermediary": true,
+      "gasUsed": "374337",
+      "effectiveGasPrice": "1500178981",
+      "feeWei": "561572499210597",
+      "feeEth": "0.000561572499210597",
+      "outerValueWei": "0",
+      "event": "ReservationAccepted",
+      "eventArguments": {
+        "itemId": "1",
+        "rentalId": "1",
+        "collectionDeadline": "1796893092"
+      }
+    },
+    {
+      "function": "withdraw",
+      "hash": "0x6bc7e8a9d92ddfa4008c3f9016a9faa34d3e782b0c60c8e804cb861ed23ac8c2",
+      "blockNumber": 12307710,
+      "blockHash": "0x9f8a1ba84d6747e8ab42290ecd07ab0a27190f9a431703a3194045dddc9eb61e",
+      "status": 1,
+      "to": "0xdb9B1e94B5b69Df7e401DDbedE43491141047dB3",
+      "intermediary": true,
+      "gasUsed": "206601",
+      "effectiveGasPrice": "1500235470",
+      "feeWei": "309950148337470",
+      "feeEth": "0.00030995014833747",
+      "outerValueWei": "0",
+      "event": "Withdrawal",
+      "eventArguments": {
+        "recipient": "0xDE7c622947B4bE44882142cD0DFFa0F08023Df7d",
+        "amount": "150000000000000"
+      }
+    }
+  ],
+  "ethCall": {
+    "method": "eth_call",
+    "params": [
+      {
+        "to": "0xCdC6DB9e0b21BC193686B489fa0B5D0b61c41caF",
+        "data": "0x652bd29e0000000000000000000000000000000000000000000000000000000000000001"
+      },
+      "0xbbccfe"
+    ],
+    "blockNumber": 12307710,
+    "response": "0x0000000000000000000000000000000000000000000000000000000000000001000000000000000000000000e9eff5006db4a272b7897ce088c769feb0578c210000000000000000000000000000000000000000000000000000000000000006000000000000000000000000000000000000000000000000000000006b1a6920000000000000000000000000000000000000000000000000000000006b1a69a4000000000000000000000000000000000000000000000000000000006b1bad38000000000000000000000000000000000000000000000000000000006b1a69f8000000000000000000000000000000000000000000000000000000006b1a6a340000000000000000000000000000000000000000000000000001c6bf526340000000000000000000000000000000000000000000000000000000000000000001000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002d79883d2000000000000000000000000000000000000000000000000000000360051c896000",
+    "decoded": {
+      "itemId": "1",
+      "renter": "0xe9Eff5006db4a272b7897Ce088C769feB0578C21",
+      "state": "6",
+      "escrow": "0",
+      "ownerDepositAllocation": "50000000000000",
+      "renterDepositAllocation": "950000000000000"
+    }
+  }
+}

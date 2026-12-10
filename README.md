@@ -224,6 +224,42 @@ Vaizdai užfiksuoti su imituotu piniginės teikėju.
 
 ![Arbitro sprendimas telefone](docs/interface-arbitration-mobile.png)
 
+## Transakcijų ir gas sąnaudų analizė
+
+Tinklas: **Sepolia**, `chain ID` **11155111**. Naudota pirmiau nurodyta sutartis ir jos šaltinio versija `23a9d84187c3fa359d96c7f8dcf2352bfb9c4ee0` (Solidity 0.8.28).
+
+Scenarijus: `Camera`, `itemId = 1`, `rentalId = 1`. Nuomininkas sumokėjo 0,0011 ETH (0,0001 ETH mokestis ir 0,001 ETH užstatas). Po grąžinimo ir ginčo savininkas atsiėmė 0,00015 ETH, įskaitant arbitro skirtą užstato dalį.
+
+| Funkcija | Keičiami duomenys | `gasUsed` iš sėkmingo kvito | Transakcija |
+| --- | --- | ---: | --- |
+| `reserve(1)` | Sukuriama nuoma, įrašomas mokėjimas ir terminas, užimama įranga. | 710718 | [Etherscan](https://sepolia.etherscan.io/tx/0x42b34bf4d59f2b30ceac2082638a4c735175245dc9c3dfb97aa93af4dbabc8c2) |
+| `acceptReservation(1)` | Būsena → `Accepted`, įrašomas gavimo terminas. | 374337 | [Etherscan](https://sepolia.etherscan.io/tx/0x96bb442c702118a736f6ff2a01b8db51b18c682994d20aa5d29521ef82a39e68) |
+| `withdraw()` | Nunulinamas savininko likutis, pervedama 0,00015 ETH. | 206601 | [Etherscan](https://sepolia.etherscan.io/tx/0x6bc7e8a9d92ddfa4008c3f9016a9faa34d3e782b0c60c8e804cb861ed23ac8c2) |
+
+Rezervacija sunaudojo daugiausia gas: ji sukuria naują įrašą ir keičia daugiau saugyklos duomenų. Patvirtinimas keičia būseną bei terminą, atsiėmimas išvalo likutį ir perveda ETH. Tai galimos sąnaudų skirtumų priežastys.
+
+Patvirtinimas ir atsiėmimas vyko per tarpinę sutartį, todėl jų `gasUsed` apima ir jos vykdymą. Lentelė rodo visų transakcijų sąnaudas, o funkcijos patvirtintos pagal nuomos sutarties įvykius.
+
+Rezervacijos tinklo mokestis (`gasUsed × effectiveGasPrice`):
+
+```text
+710718 × 1500181387 wei = 1066205915005866 wei
+                       = 0,001066205915005866 ETH
+```
+
+Šis mokestis mokamas papildomai prie **0,0011 ETH**, pervestų nuomai ir užstatui.
+
+**Skaitymas:** `eth_call` su `getRental(1)` bloke **12307710** grąžino `Completed` ir `escrow = 0`. Mazgas vykdo skaičiavimą, tačiau kvietimas nekeičia grandinės būsenos ir naudotojas nemoka tinklo transakcijos mokesčio. `reserve()` pakeičia būseną, įtraukiama į bloką ir turi mokestį bei kvitą.
+
+**Atkūrimas:** paruošę projektą pagal paleidimo instrukciją, `.env` nustatykite `SEPOLIA_RPC_URL`, palaikantį nurodyto istorinio bloko skaitymą, ir vykdykite:
+
+```sh
+npm run compile
+node --env-file=.env scripts/analyze-gas.ts
+```
+
+Skriptas nesiunčia transakcijų ir nereikalauja privataus rakto. Kvitų duomenys ir visas `eth_call` prašymas bei atsakymas saugomi [docs/gas-analysis.json](docs/gas-analysis.json).
+
 ## Techniniai šaltiniai
 
 Piniginės užklausos ir įvykiai remiasi [EIP-1193 specifikacija](https://github.com/ethereum/EIPs/blob/master/EIPS/eip-1193.md), sąveika su sutartimi – [ethers v6 dokumentacija](https://docs.ethers.org/v6/single-page/).
